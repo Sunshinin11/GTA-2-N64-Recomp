@@ -5,10 +5,10 @@ OBJ_DIR   = $(BUILD_DIR)/o
 ROM_NAME  = gta2_recomp
 ROM_OUTPUT = GTA 2 N64.z64
 N64_ROM_TITLE = "GTA 2 N64"
-N64_ROM_SAVETYPE = flashram
+N64_ROM_SAVETYPE = sram256k
 N64_ROM_EXPANSIONPAK = required
 N64_INST ?= /opt/libdragon
-# Preview APIs in use: fmv_play, display_change, vi_set_borders, flashram_*.
+# Preview APIs in use: fmv_play, display_change, vi_set_borders. Saves go to 256 kbit (32 KB) SRAM (src/n64/savefs_n64.c).
 LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 N64_CXXFLAGS ?= $(N64_CFLAGS)
@@ -73,6 +73,7 @@ OVERSCAN_Y ?= 0
 $(OBJ_DIR)/src/n64/main_n64.o: N64_CFLAGS += -DN64_OVERSCAN_X=$(OVERSCAN_X) -DN64_OVERSCAN_Y=$(OVERSCAN_Y) $(EXTRA_CFLAGS)
 $(OBJ_DIR)/src/n64/render_n64.o: N64_CFLAGS += $(EXTRA_CFLAGS)
 $(OBJ_DIR)/src/n64/audio_n64.o: N64_CFLAGS += $(EXTRA_CFLAGS)
+$(OBJ_DIR)/src/n64/savefs_n64.o: N64_CFLAGS += $(EXTRA_CFLAGS)
 
 # Platform layer optimization (renderer/conversion/drawing): small code, hot every frame.
 PORT_OPT ?= -O3

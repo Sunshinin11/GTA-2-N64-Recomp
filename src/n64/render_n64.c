@@ -1118,6 +1118,29 @@ void gta2_n64_present(const void *cmds_, int cmdCount, const void *verts_, int v
         gta2_prof_add(PROF_OVERLAY, prof_overlay_t0);
     }
 #endif
+#ifdef N64_FB_DUMP
+    {   /* test builds only: every N64_FB_DUMP frames, the picture (every other column, 320x240 RGBA16 in hex) on the debug log */
+        static unsigned dumpN, dumpShot;
+        const surface_t *fb = rdpq_get_attached();
+        if (fb && ++dumpN % N64_FB_DUMP == 0 && dumpShot < 60)
+        {
+            static const char hx[] = "0123456789abcdef";
+            static char line[24 + 320 * 4 + 2];
+            rspq_wait();
+            const int step = fb->width >= 640 ? 2 : 1, h = fb->height < 240 ? fb->height : 240;
+            debugf("[fbdump] id=%u frame=%u w=%d h=%d\n", dumpShot, dumpN, fb->width, fb->height);
+            for (int y = 0; y < h; y++)
+            {
+                int o = snprintf(line, sizeof line, "[fb%u] %03d ", dumpShot + 100, y);
+                const volatile uint16_t *row = (const volatile uint16_t *)UncachedAddr((uint8_t *)fb->buffer + y * fb->stride);
+                for (int x = 0; x < 320; x++) { const uint16_t v = row[x * step]; line[o++] = hx[v >> 12]; line[o++] = hx[(v >> 8) & 15]; line[o++] = hx[(v >> 4) & 15]; line[o++] = hx[v & 15]; }
+                line[o++] = '\n'; line[o] = 0;
+                debugf("%s", line);
+            }
+            dumpShot++;
+        }
+    }
+#endif
     PROF_TIME(PROF_WAIT, rdpq_detach_show());
     ++g_frames;
 #ifdef N64_MEMLOG

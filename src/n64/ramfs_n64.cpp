@@ -1,6 +1,6 @@
 // File system for saves/profiles (player\*). The DragonFS (rom:/) is read-only; the engine writes and reads back
 // plyslot*.dat, plyslot*.svg, hiscores etc. through this layer. A file only stays in RAM while it is open or has changes
-// not yet saved. Changes reach the FlashRAM (savefs_n64.c) once the engine stops writing: it builds a saved game out of
+// not yet saved. Changes reach the SRAM (savefs_n64.c) once the engine stops writing: it builds a saved game out of
 // several fopen/fwrite/fclose in a row, and each of those must not become a write to the chip.
 #include <errno.h>
 #include <stdio.h>
@@ -16,7 +16,7 @@ namespace
 struct RamFile
 {
     std::vector<unsigned char> data;
-    size_t savedSize = 0; // size of the version in the FlashRAM, while not loaded
+    size_t savedSize = 0; // size of the version in the SRAM, while not loaded
     bool loaded = true;
     bool dirty = false;
     int openCount = 0;
@@ -189,7 +189,7 @@ extern "C" FILE* gta2_ramfs_open(const std::string& key, const char* mode)
     return fp;
 }
 
-// At boot, before the engine looks for its files. Without a FlashRAM chip the files just live in RAM until power-off.
+// At boot, before the engine looks for its files. Without cartridge SRAM the files just live in RAM until power-off.
 extern "C" void gta2_ramfs_mount(void)
 {
     gFlash = gta2_savefs_init() != 0;
@@ -267,7 +267,7 @@ extern "C" void gta2_ramfs_tick(void)
     SaveChanged();
 }
 
-// Saves now: writing the FlashRAM stops the game, so it is done behind the loading screen and not on the menu page that comes next.
+// Saves now: writing the SRAM stops the game for a moment, so it is done behind the loading screen and not on the menu page that comes next.
 extern "C" void gta2_ramfs_save_now(void)
 {
     if (gFlash && gRetryFrames == 0)

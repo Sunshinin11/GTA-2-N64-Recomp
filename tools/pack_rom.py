@@ -5,7 +5,7 @@ without the N64 toolchain.
 
 It does everything the Makefile's ROM rule does *except* compile the engine.
 The compiled engine (gta2_recomp.elf.stripped + .sym + logo sprites) holds no game data and is
-the same for everyone - it is committed in tools/vendor/engine/, or build it
+the same for everyone - this repository does not ship it: build it
 yourself with `make engine` (it lands in build/engine/, which is also searched).
 
     python tools/pack_rom.py
@@ -42,7 +42,7 @@ MAX_ROM_BYTES = 64 * 1024 * 1024
 ENGINE_FILES = (f"{ROM_NAME}.elf.stripped", f"{ROM_NAME}.elf.sym")
 # Fallback header settings if the engine folder has no rom.cfg (written by
 # `make engine`, which takes them from the Makefile).
-DEFAULT_ROM_CFG = {"title": "GTA 2 N64", "category": "N", "savetype": "flashram",
+DEFAULT_ROM_CFG = {"title": "GTA 2 N64", "category": "N", "savetype": "sram256k",
                    "expansionpak": "required", "regionfree": "1"}
 
 

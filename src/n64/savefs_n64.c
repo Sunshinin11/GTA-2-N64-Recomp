@@ -1,4 +1,5 @@
-// Save files in the cartridge FlashRAM (128 KB, erased and written in sectors of 16 KB).
+// Save files in the cartridge SRAM (256 kbit = 32 KB, battery backed, read and written byte by byte through the PI).
+// SRAM is the save type flashcarts and emulators handle most consistently; this port saved in FlashRAM before.
 //
 // The image is a log of records, each at a multiple of 16 bytes:
 //   header  magic, file name, sequence number, sizes, CRC-32 of the data and of the header itself
@@ -7,14 +8,15 @@
 // There is no directory: at boot the log is scanned, and a file is the record with its name and the highest sequence
 // number whose CRCs check. Writing a file appends its new version and leaves the previous one where it was: if the power
 // goes off half way, the new record fails its CRC and the previous version is still there. Only when the log is full are
-// the live files packed together first (a rewrite of the image a power cut can damage). An append also rewrites the
-// sector it starts in, which holds earlier records: FlashRAM has no smaller erase.
+// the live files packed together first (a rewrite of the image a power cut can damage). SRAM has no erase: an append
+// only writes its own bytes.
 //
 // ramfs_n64.cpp is its only user.
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #include "savefs_n64.h"
 
 #include <libdragon.h>
@@ -47,6 +49,38 @@ static int g_nfiles;
 static uint32_t g_end;       /* where the next record goes */
 static uint32_t g_next_seq = 1;
 static uint32_t g_flash_size;
+
+/* ---- SRAM through libdragon (sram.h). Its DMA needs an 8 byte aligned RAM buffer and an even length, so every access
+   goes through an aligned bounce buffer, in pieces; a write of a span that is not 8 byte aligned reads the edges first. ---- */
+static uint8_t g_bounce[PIECE + 16] __attribute__((aligned(16)));
+
+static void save_read(void *dst, uint32_t offset, uint32_t len)
+{
+    uint8_t *d = dst;
+    while (len > 0) {
+        const uint32_t a = offset & ~7u, skip = offset - a;
+        const uint32_t n = len < PIECE - skip ? len : PIECE - skip;
+        sram_read(g_bounce, a, (skip + n + 7u) & ~7u);
+        memcpy(d, g_bounce + skip, n);
+        d += n; offset += n; len -= n;
+    }
+}
+
+static int save_write(const void *src, uint32_t offset, uint32_t len)
+{
+    const uint8_t *s = src;
+    if (offset + len > g_flash_size) return -1;
+    while (len > 0) {
+        const uint32_t a = offset & ~7u, skip = offset - a;
+        const uint32_t n = len < PIECE - skip ? len : PIECE - skip;
+        const uint32_t span = (skip + n + 7u) & ~7u;
+        if (skip || span != n) sram_read(g_bounce, a, span);   /* keeps the bytes around the write */
+        memcpy(g_bounce + skip, s, n);
+        if (sram_write(g_bounce, a, span) < 0) return -1;
+        s += n; offset += n; len -= n;
+    }
+    return 0;
+}
 
 /* ---- LZ. Tokens: 0x00-0x7F literal run of (t+1) bytes; 0x80-0xFF match of ((t&0x7F)+3) bytes at distance d (2 bytes, LE) ---- */
 #define LZ_MIN_MATCH 3
@@ -199,18 +233,10 @@ static uint32_t crc32_update(uint32_t c, const uint8_t *p, uint32_t len)
 static uint32_t crc32(const void *p, uint32_t len) { return ~crc32_update(0xFFFFFFFFu, p, len); }
 static uint32_t header_crc(const record_t *r) { return crc32(r, offsetof(record_t, header_crc)); }
 
-/* any offset and destination: flashram_read() wants an even offset */
+/* any offset and destination */
 static void flash_copy(void *dst, uint32_t offset, uint32_t len)
 {
-    static uint8_t piece[PIECE + 16] __attribute__((aligned(16)));
-    uint8_t *d = dst;
-
-    while (len > 0) {
-        const uint32_t odd = offset & 1, n = len < PIECE ? len : PIECE;
-        flashram_read(piece, offset - odd, n + odd);
-        memcpy(d, piece + odd, n);
-        d += n; offset += n; len -= n;
-    }
+    save_read(dst, offset, len);
 }
 
 static uint32_t flash_crc32(uint32_t offset, uint32_t len)
@@ -292,7 +318,7 @@ static int compact(void)
         o += ALIGN16(size);
     }
     memset(buf + o, 0, 16);
-    const int r = flashram_write(buf, 0, o + 16);
+    const int r = save_write(buf, 0, o + 16);
     free(buf);
     if (r < 0) return -1;
     g_end = o;
@@ -323,7 +349,7 @@ static int append_record(const char *name, const uint8_t *cdata, uint32_t csize,
 
     const uint32_t offset = g_end;
     const record_t copy = *r;
-    const int w = flashram_write(buf, offset, need);
+    const int w = save_write(buf, offset, need);
     free(buf);
     if (w < 0) return -1;
     add_version(&copy, offset);
@@ -334,13 +360,40 @@ static int append_record(const char *name, const uint8_t *cdata, uint32_t csize,
 /* ---- API ---- */
 int gta2_savefs_init(void)
 {
-    flashram_info_t info;
-    if (!flashram_init(NULL, &info)) {
-        debugf("savefs: no FlashRAM, saving disabled\n");
+    sram_init();
+    const int size = sram_detect();
+    if (size <= 0) {
+        debugf("savefs: no SRAM, saving disabled\n");
         return 0;
     }
-    g_flash_size = info.total_size;
+    g_flash_size = (uint32_t)size;
     scan();
+#ifdef N64_TEST_SAVEFS
+    {   /* test builds only: stores files of the sizes the game uses, many times over (the log fills and gets packed),
+           then mounts again from the SRAM and checks every byte */
+        static uint8_t a[6000], b[6000];
+        int ok = 1;
+        for (int round = 0; round < 40 && ok; round++)
+            for (int f = 0; f < 3 && ok; f++) {
+                char name[40];
+                const uint32_t len = f == 0 ? 2400 : (f == 1 ? 5200 : 700);
+                for (uint32_t i = 0; i < len; i++) a[i] = (uint8_t)((i * 7 + round * 13 + f) ^ (i >> 5));
+                sprintf(name, "rom:/player/test%d.dat", f);
+                if (gta2_savefs_store(name, a, len) != 0) { debugf("[savefs-test] store FAILED round=%d file=%d used=%lu\n", round, f, (unsigned long)g_end); ok = 0; }
+            }
+        scan();
+        for (int f = 0; f < 3 && ok; f++) {
+            char name[40];
+            const uint32_t len = f == 0 ? 2400 : (f == 1 ? 5200 : 700);
+            for (uint32_t i = 0; i < len; i++) a[i] = (uint8_t)((i * 7 + 39 * 13 + f) ^ (i >> 5));
+            sprintf(name, "rom:/player/test%d.dat", f);
+            memset(b, 0, len);
+            if (gta2_savefs_load(name, b, len) != 0 || memcmp(a, b, len) != 0) { debugf("[savefs-test] load FAILED file=%d\n", f); ok = 0; }
+            gta2_savefs_remove(name);
+        }
+        debugf("[savefs-test] %s files=%d used=%lu size=%lu\n", ok ? "OK" : "FAIL", g_nfiles, (unsigned long)g_end, (unsigned long)g_flash_size);
+    }
+#endif
     debugf("savefs: %d files, log %lu / %lu bytes\n", g_nfiles, (unsigned long)g_end, (unsigned long)g_flash_size);
     return 1;
 }
