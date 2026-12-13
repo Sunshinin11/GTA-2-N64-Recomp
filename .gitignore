@@ -37,3 +37,27 @@ ares_*
 capturas/
 tmp*/
 _arquivo_limpeza/
+
+# ---- imagens de disco, arquivos compactados, dumps e assets extraidos ----
+*.iso
+*.img
+*.cue
+*.chd
+*.7z
+*.rar
+*.zip
+*.part[0-9]*
+dump/
+dumps/
+assets/
+extracted/
+GTA 2/
+
+# ---- saves de console/emulador ----
+*.eep
+*.sra
+*.fla
+*.mpk
+*.srm
+*.sav
+*.state
