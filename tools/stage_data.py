@@ -48,7 +48,7 @@ def py(script, *args):
 
 
 def entries(maps, bonus, radios, frontend):
-    out = ["fstyle.sty", "e.gxt", "s.gxt"]
+    out = ["fstyle.sty", "e.gxt", "s.gxt", "p.gxt"]
     for m in maps:
         out += [m + ".gmp", m + ".sty", m + ".scr", m]
     for b in bonus:
@@ -190,8 +190,19 @@ def stage(src, out, audioconv, maps=MAPS.split(), bonus=BONUS.split(), radios=RA
     with tempfile.TemporaryDirectory(prefix="gta2stage-") as tmp:
         # Every language gets the N64 menu text (assets/lang/menu.tsv).
         generated = {}
-        for code in "es":
+        for code in "esp":
             base = find_ci(src, code + ".gxt")
+            if code == "p":
+                # Brazilian Portuguese is not in the game: p.gxt is made from e.gxt + tools/pt_br.tsv (keys left out stay in English)
+                eng = find_ci(src, "e.gxt")
+                if not eng:
+                    continue
+                base = os.path.join(tmp, "p_base.gxt")
+                try:
+                    py("make_pt_gxt.py", eng, base, os.path.join(HERE, "pt_br.tsv"))
+                except subprocess.CalledProcessError:
+                    print("WARNING: could not make p.gxt", flush=True)
+                    continue
             if not base:
                 continue
             out_gxt = os.path.join(tmp, code + ".gxt")

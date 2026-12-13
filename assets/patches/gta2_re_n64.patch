@@ -1,5 +1,5 @@
 diff --git a/Source/Ambulance_110.cpp b/Source/Ambulance_110.cpp
-index 2369b4d..af1e163 100644
+index 2369b4d..5ab66c5 100644
 --- a/Source/Ambulance_110.cpp
 +++ b/Source/Ambulance_110.cpp
 @@ -1,4 +1,5 @@
@@ -18,7 +18,7 @@ index 2369b4d..af1e163 100644
          return false;
      }
 diff --git a/Source/BitSet32.hpp b/Source/BitSet32.hpp
-index 3b50635..527f882 100644
+index 3b50635..4207e06 100644
 --- a/Source/BitSet32.hpp
 +++ b/Source/BitSet32.hpp
 @@ -11,6 +11,41 @@ EXTERN_GLOBAL(u32, gFlags_67ACF8);
@@ -266,7 +266,7 @@ index bc42d89..1407f6c 100644
  
      if (field_0_car->field_60_pChaseTask)
 diff --git a/Source/CarInfo_808.cpp b/Source/CarInfo_808.cpp
-index 1502a0c..40f9e00 100644
+index 1502a0c..bc3d5fb 100644
 --- a/Source/CarInfo_808.cpp
 +++ b/Source/CarInfo_808.cpp
 @@ -374,6 +374,13 @@ s32 __stdcall CarInfo_808::PushData_430E60(void* pSrc, u32 size)
@@ -834,7 +834,7 @@ index 22f9a5d..2ea36fc 100644
 +#endif
  }
 diff --git a/Source/Explosion_30.cpp b/Source/Explosion_30.cpp
-index d3c6944..2ad2277 100644
+index d3c6944..6d5f3f3 100644
 --- a/Source/Explosion_30.cpp
 +++ b/Source/Explosion_30.cpp
 @@ -964,6 +964,21 @@ char_type Explosion_30::Update_5434A0(Fix16 speed, Ang16 ang)
@@ -1065,7 +1065,7 @@ index c010fb9..2543888 100644
      x += other.x;
      y += other.y;
 diff --git a/Source/Frontend.cpp b/Source/Frontend.cpp
-index d795ddf..9d2e1cd 100644
+index d795ddf..f5b53fc 100644
 --- a/Source/Frontend.cpp
 +++ b/Source/Frontend.cpp
 @@ -37,6 +37,141 @@
@@ -1101,14 +1101,14 @@ index d795ddf..9d2e1cd 100644
 +    N64_OPT_TOP = 195 // y of the first row: high enough to clear the logo at the bottom of the page
 +};
 +
-+// Options page languages: 0 = English (e), 1 = Spanish (s)
++// Options page languages: 0 = English (e), 1 = Spanish (s), 2 = Brazilian Portuguese (p)
 +static inline int N64_LangIdx(char c)
 +{
-+    return c == 's' ? 1 : 0;
++    return c == 's' ? 1 : (c == 'p' ? 2 : 0);
 +}
 +static inline char N64_LangCode(int i)
 +{
-+    return i == 1 ? 's' : 'e';
++    return i == 1 ? 's' : (i == 2 ? 'p' : 'e');
 +}
 +
 +// The name of a profile on the Play page: fixed on N64, with its number; in capitals: this font has no lowercase letters
@@ -1269,7 +1269,7 @@ index d795ddf..9d2e1cd 100644
 +    {
 +        const u16 lang_idx = pOption->field_6E_horizontal_selected_idx;
 +        swprintf(gTmpWideStr_67C7D8, L"%s %s", pOption->field_6_option_name_str,
-+                 gText_0x14_704DFC->Find_5B5F90(lang_idx == 1 ? "n64lgs" : "n64lge"));
++                 gText_0x14_704DFC->Find_5B5F90(lang_idx == 2 ? "n64lgp" : (lang_idx == 1 ? "n64lgs" : "n64lge")));
 +    }
 +    else if (menu_page_idx == MENUPAGE_15 && option_idx == 3)
 +    {
@@ -1574,7 +1574,7 @@ index d795ddf..9d2e1cd 100644
 +            wcsncpy(op.field_6_option_name_str, gText_0x14_704DFC->Find_5B5F90(kNames[o]), 0x32u);
 +            op.field_6E_horizontal_selected_idx = (o == 2) ? (u16)N64_LangIdx(lg) : (o == 3 ? (u16)gta2_n64_get_lights() : (o == 4 ? (u16)gta2_n64_get_mode() : (o == 5 ? (u16)gta2_n64_get_fps_limit() : 10)));
 +            op.field_70 = 0;
-+            op.field_7E_horizontal_max_idx = (o == 6 || o == 7) ? 2 : ((o >= 2) ? 1 : 10);
++            op.field_7E_horizontal_max_idx = (o == 2 || o == 6 || o == 7) ? 2 : ((o >= 2) ? 1 : 10); // language: English, Spanish, Portuguese
 +            for (u16 k = 0; k <= op.field_7E_horizontal_max_idx; k++)
 +            {
 +                op.field_72_horizontal_idx_enabled[k] = 1;
@@ -1608,6 +1608,27 @@ index d795ddf..9d2e1cd 100644
      field_EE0E_credits.LoadCredits_483F20();
  }
  
+diff --git a/Source/Frontend.hpp b/Source/Frontend.hpp
+index e7545b9..38c2b6c 100644
+--- a/Source/Frontend.hpp
++++ b/Source/Frontend.hpp
+@@ -126,8 +126,16 @@ struct MenuPage_0xBCA
+ 
+     u16 field_0_number_of_options;
+     u16 field_2_number_of_elements;
++#ifdef N64
++    menu_option_0x82 field_4_options_array[11]; // the Options page has 10 rows and "back"
++#else
+     menu_option_0x82 field_4_options_array[10];
++#endif
++#ifdef N64
++    menu_element_0x6E field_518_elements_array[20]; // the Options page has 10 rows of 2 arrows
++#else
+     menu_element_0x6E field_518_elements_array[15];
++#endif
+     kind_beaver_6 field_B8A[10];
+     u16 field_BC6_current_option_idx;
+     s16 field_BC8_default_option_idx;
 diff --git a/Source/Function.hpp b/Source/Function.hpp
 index b09cf6b..5772db5 100644
 --- a/Source/Function.hpp
@@ -2153,7 +2174,7 @@ index 802ae85..e6f8b0e 100644
      memset(&header, 0, sizeof(header));
      computer_name_size = 29;
 diff --git a/Source/InputRecorder_67F8B0.hpp b/Source/InputRecorder_67F8B0.hpp
-index e8cef45..4850d11 100644
+index e8cef45..0c8b260 100644
 --- a/Source/InputRecorder_67F8B0.hpp
 +++ b/Source/InputRecorder_67F8B0.hpp
 @@ -72,7 +72,11 @@ class InputRecorder_67F8B0
@@ -2458,6 +2479,42 @@ index 1aeda88..1652925 100644
      EXPORT void DrawTopSide_4EBA60(u16& top_word);
      EXPORT void DrawDiagonalUpLeftFace_4EC450(u16& left_word);
      EXPORT void DrawDiagonalUpRightFace_4EC7A0(u16& right_word);
+diff --git a/Source/ObjectDefinitions_8CA8.cpp b/Source/ObjectDefinitions_8CA8.cpp
+index 234cd32..c5cc599 100644
+--- a/Source/ObjectDefinitions_8CA8.cpp
++++ b/Source/ObjectDefinitions_8CA8.cpp
+@@ -346,6 +346,16 @@ void InitMapObjectOverrides()
+     printf("MapObjectOverride_54 array loaded!\n");
+ }
+ 
++// Tyre marks (and their copies, see CloneRemappedDefinitions_533C90): steps of game logic in each of their 4 phases. The PC's 45 keep
++// up to 360 on screen while a car spins, each one a sprite to update and two triangles to draw.
++#ifdef N64
++#ifndef N64_SKID_PHASE_STEPS
++#define N64_SKID_PHASE_STEPS 15
++#endif
++#else
++#define N64_SKID_PHASE_STEPS 45
++#endif
++
+ void InitCodeObjectTemplates()
+ {
+     gCodeObjectTemplates_6F9038[0] = CodeObjectTemplate_6C(149 ,1 ,0 ,0 ,0 ,0 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpOne_6FCE0C ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,28 ,0 ,1 ,1 ,0 ,0 ,0 ,1);
+@@ -457,10 +467,10 @@ void InitCodeObjectTemplates()
+     gCodeObjectTemplates_6F9038[106] = CodeObjectTemplate_6C(281 ,1 ,0 ,282 ,0 ,1 ,11 ,13 ,4 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 , kFpOne64th_6FCEB0 * Fix16(48) , kFpOne64th_6FCEB0 * Fix16(52) ,kFpZeroForStaticInit_6FCE08 ,10 ,0 ,0 ,1 ,0 ,1 ,0 ,1);
+     gCodeObjectTemplates_6F9038[107] = CodeObjectTemplate_6C(282 ,1 ,0 ,0 ,0 ,0 ,0 ,12 ,4 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 , kFpOne64th_6FCEB0 * Fix16(48) ,kFpOne64th_6FCEB0 * Fix16(52) ,kFpZeroForStaticInit_6FCE08 ,10 ,0 ,0 ,1 ,0 ,0 ,0 ,1);
+     gCodeObjectTemplates_6F9038[108] = CodeObjectTemplate_6C(256 ,1 ,0 ,0 ,0 ,0 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,1);
+-    gCodeObjectTemplates_6F9038[109] = CodeObjectTemplate_6C(253 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
+-    gCodeObjectTemplates_6F9038[110] = CodeObjectTemplate_6C(144 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
+-    gCodeObjectTemplates_6F9038[111] = CodeObjectTemplate_6C(121 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
+-    gCodeObjectTemplates_6F9038[112] = CodeObjectTemplate_6C(118 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
++    gCodeObjectTemplates_6F9038[109] = CodeObjectTemplate_6C(253 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
++    gCodeObjectTemplates_6F9038[110] = CodeObjectTemplate_6C(144 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
++    gCodeObjectTemplates_6F9038[111] = CodeObjectTemplate_6C(121 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
++    gCodeObjectTemplates_6F9038[112] = CodeObjectTemplate_6C(118 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
+     gCodeObjectTemplates_6F9038[113] = CodeObjectTemplate_6C(295 ,8 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,-1 ,1 ,1 ,4 ,3 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,5 ,0 ,1 ,1 ,0 ,0 ,1 ,1);
+     gCodeObjectTemplates_6F9038[114] = CodeObjectTemplate_6C(128 ,1 ,3 ,0 ,0 ,1 ,7 ,0 ,1 ,kFpPoint4_6F8FE8 ,kFpZeroForStaticInit_6FCE08 ,50 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,28 ,4 ,1 ,1 ,1 ,1 ,0 ,1);
+     gCodeObjectTemplates_6F9038[115] = CodeObjectTemplate_6C(192 ,0 ,3 ,259 ,259 ,1 ,8 ,0 ,2 ,kFpPoint4_6F8FE8 ,kFpZeroForStaticInit_6FCE08 ,8 ,1 ,1 ,1 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpQuarter_6FCE60 ,kFpQuarter_6FCE60 ,kFpQuarter_6FCE60 ,0 ,0 ,1 ,1 ,1 ,0 ,0 ,1);
 diff --git a/Source/Object_3C.cpp b/Source/Object_3C.cpp
 index 42e3792..b394eb1 100644
 --- a/Source/Object_3C.cpp
@@ -2559,7 +2616,7 @@ index a764cad..37cc7ea 100644
      EXPORT void TickObject_5283C0(s32 a2);
      EXPORT char_type OnObjectTouched_5288B0(Sprite* a2);
 diff --git a/Source/Particle_4C.cpp b/Source/Particle_4C.cpp
-index 57cd24e..e650f3b 100644
+index 57cd24e..2e37a59 100644
 --- a/Source/Particle_4C.cpp
 +++ b/Source/Particle_4C.cpp
 @@ -30,8 +30,14 @@ EXTERN_GLOBAL(Fix16, dword_6FD4CC);
@@ -2578,7 +2635,7 @@ index 57cd24e..e650f3b 100644
  
  DEFINE_GLOBAL(Fix16, stru_6FD388, 0x6FD388);
 diff --git a/Source/Particle_8.cpp b/Source/Particle_8.cpp
-index e420a03..ed70fc0 100644
+index e420a03..3b90d11 100644
 --- a/Source/Particle_8.cpp
 +++ b/Source/Particle_8.cpp
 @@ -1,4 +1,5 @@
@@ -2673,7 +2730,7 @@ index 7450d4b..ee451d7 100644
      Fix16 diff_x = x2 - x1;
      Fix16 diff_y = y2 - y1;
 diff --git a/Source/PedGroup.cpp b/Source/PedGroup.cpp
-index 7b8d917..375a2a5 100644
+index 7b8d917..395d541 100644
 --- a/Source/PedGroup.cpp
 +++ b/Source/PedGroup.cpp
 @@ -678,6 +678,9 @@ char_type PedGroup::MergeWithOtherGroup_4C9B60(Ped* pPed)
@@ -2832,7 +2889,7 @@ index 292fa4c..96b69ad 100644
      GetHiScoreHscFileName_56BCF0(FileName);
  
 diff --git a/Source/Police_38.cpp b/Source/Police_38.cpp
-index c6d5b6e..8bc8119 100644
+index c6d5b6e..c964a3f 100644
 --- a/Source/Police_38.cpp
 +++ b/Source/Police_38.cpp
 @@ -1,4 +1,5 @@
@@ -2869,7 +2926,7 @@ index c6d5b6e..8bc8119 100644
                  switch (field_10_subObj->field_20_crew_type)
                  {
 diff --git a/Source/Police_7B8.cpp b/Source/Police_7B8.cpp
-index 7f4c396..4811a0b 100644
+index 7f4c396..3501f77 100644
 --- a/Source/Police_7B8.cpp
 +++ b/Source/Police_7B8.cpp
 @@ -1,4 +1,5 @@
@@ -2913,8 +2970,24 @@ index 7f4c396..4811a0b 100644
      {
          return false;
      }
+diff --git a/Source/PublicTransport.cpp b/Source/PublicTransport.cpp
+index 9b72d26..876efdc 100644
+--- a/Source/PublicTransport.cpp
++++ b/Source/PublicTransport.cpp
+@@ -873,6 +873,11 @@ MATCH_FUNC(0x5794b0)
+ void PublicTransport_181C::SetupTrainAndBusStops_5794B0()
+ {
+     char Buffer[8];
++#ifdef N64
++    // Global, and it only went up: a second game on the same power-on went on walking past the end of the 100 stations of field_0_stations,
++    // so whatever memory followed was taken for bus stops.
++    gStationCount_6FF1CC = 0;
++#endif
+     byte_6FF1CD = 0;
+     dword_6FF1D0 = 0;
+     if (!bSkip_trains_67D550)
 diff --git a/Source/ScriptManager_C1EA8.cpp b/Source/ScriptManager_C1EA8.cpp
-index 7e44912..8f2bb3f 100644
+index 7e44912..7a6840c 100644
 --- a/Source/ScriptManager_C1EA8.cpp
 +++ b/Source/ScriptManager_C1EA8.cpp
 @@ -217,12 +217,12 @@ void ScriptManager_C1EA8::SaveGame_511E10(char_type* pFileName)
@@ -3061,7 +3134,7 @@ index 7e44912..8f2bb3f 100644
      field_310_finish_score = 0;
      field_314_total_missions = 0;
 diff --git a/Source/ScriptManager_C1EA8.hpp b/Source/ScriptManager_C1EA8.hpp
-index ff78f59..4a37870 100644
+index ff78f59..06746e9 100644
 --- a/Source/ScriptManager_C1EA8.hpp
 +++ b/Source/ScriptManager_C1EA8.hpp
 @@ -726,8 +726,14 @@ class ScriptManager_C1EA8
@@ -3112,7 +3185,7 @@ index 7896539..c620782 100644
  
  // Converts a cycle count from get_rdtsc_5BEE90 for the profiler display (dword_705334 is the
 diff --git a/Source/TextureCache_15D8.cpp b/Source/TextureCache_15D8.cpp
-index ad7461e..9ca516b 100644
+index ad7461e..2d30815 100644
 --- a/Source/TextureCache_15D8.cpp
 +++ b/Source/TextureCache_15D8.cpp
 @@ -7,10 +7,18 @@
@@ -3213,6 +3286,21 @@ index ad7461e..9ca516b 100644
  
      for (u16 palId = 0; palId < field_15D6_pal_count; palId++)
      {
+diff --git a/Source/TrafficLights_194.cpp b/Source/TrafficLights_194.cpp
+index ce99424..818d57a 100644
+--- a/Source/TrafficLights_194.cpp
++++ b/Source/TrafficLights_194.cpp
+@@ -88,8 +88,8 @@ void TrafficLight_20::Init_5C1D00(u8 x, u8 y, u8 w, u8 h)
+         // OK
+         gObject_5C_6F8F84->NewPhysicsObj_5299B0(objects::traffic_light_hull_170, Fix16(x + (w / 2)), Fix16(y) - kFpOne_7055E4, kFpTwo_7055E0 + zpos, kAng180_705762);
+         field_0_north_headlight_obj = gObject_5C_6F8F84->NewPhysicsObj_5299B0(objects::traffic_light_lighting_255,
+-                                                          Fix16(x + (w / 2)) - kFpThreeThirtySeconds_7055FC - kFpOne_7055E4,
+-                                                          Fix16(y),
++                                                          Fix16(x + (w / 2)),
++                                                          Fix16(y) - kFpOne_7055E4 - kFpThreeThirtySeconds_7055FC,
+                                                           zpos + kFpTwo_7055E0,
+                                                           kAng180_705762);
+         field_0_north_headlight_obj->SetSpriteIdOffset_5290C0(0);
 diff --git a/Source/Weapon_30.cpp b/Source/Weapon_30.cpp
 index b472010..a63b169 100644
 --- a/Source/Weapon_30.cpp
@@ -3422,7 +3510,7 @@ index 35ddde0..4cb0902 100644
                                                           Fix16& pTransY,
                                                           Fix16& pRotTransX,
 diff --git a/Source/cSampleManager.cpp b/Source/cSampleManager.cpp
-index 13f9b85..cdf8def 100644
+index 13f9b85..05bbb87 100644
 --- a/Source/cSampleManager.cpp
 +++ b/Source/cSampleManager.cpp
 @@ -3,6 +3,12 @@
@@ -3652,7 +3740,7 @@ index 841ccd1..fcd87c7 100644
  #define ostream_type ostream
  #else
 diff --git a/Source/file.cpp b/Source/file.cpp
-index 0b01cdf..b55e57f 100644
+index 0b01cdf..dccd941 100644
 --- a/Source/file.cpp
 +++ b/Source/file.cpp
 @@ -5,6 +5,7 @@
@@ -4205,7 +4293,7 @@ index 0eef09d..980caa6 100644
  }
  
 diff --git a/Source/memory.cpp b/Source/memory.cpp
-index 77547b6..e2d599b 100644
+index 77547b6..c3b2f63 100644
 --- a/Source/memory.cpp
 +++ b/Source/memory.cpp
 @@ -20,6 +20,18 @@ void* __stdcall Memory::malloc_4FE4D0(size_t Size)
@@ -4309,7 +4397,7 @@ index 524e193..5435a33 100644
          case SCR_BONUSES::NO_BONUS:
 diff --git a/Source/n64_population.h b/Source/n64_population.h
 new file mode 100644
-index 0000000..10defd3
+index 0000000..4df7c8c
 --- /dev/null
 +++ b/Source/n64_population.h
 @@ -0,0 +1,31 @@
@@ -4345,7 +4433,7 @@ index 0000000..10defd3
 +#endif
 +
 diff --git a/Source/ped_flags.hpp b/Source/ped_flags.hpp
-index 842e137..34b403b 100644
+index 842e137..849a8ad 100644
 --- a/Source/ped_flags.hpp
 +++ b/Source/ped_flags.hpp
 @@ -6,6 +6,41 @@
@@ -4424,10 +4512,10 @@ index 842e137..34b403b 100644
  // Bit indices of Ped::field_21C for BitSet32::check_bit
 diff --git a/Source/port_static_init.cpp b/Source/port_static_init.cpp
 new file mode 100644
-index 0000000..28b95cd
+index 0000000..ad97c38
 --- /dev/null
 +++ b/Source/port_static_init.cpp
-@@ -0,0 +0,48 @@
+@@ -0,0 +1,48 @@
 +// Port: run-time replacements for the original executable's static
 +// initialisers (its C runtime start-up, _cinit, built these tables before
 +// WinMain). Upstream's standalone build only runs them from the ImGui debug
@@ -4535,7 +4623,7 @@ index a8f76da..5f9a38b 100644
  
      if (!pPed->is_player_41B0A0())
 diff --git a/Source/sprite.cpp b/Source/sprite.cpp
-index 968482a..e6ff31f 100644
+index 968482a..c99dea0 100644
 --- a/Source/sprite.cpp
 +++ b/Source/sprite.cpp
 @@ -27,9 +27,13 @@
@@ -4644,7 +4732,7 @@ index 968482a..e6ff31f 100644
          }
      }
 diff --git a/Source/sprite.hpp b/Source/sprite.hpp
-index 263f693..ccb0ec8 100644
+index 263f693..82fe22a 100644
 --- a/Source/sprite.hpp
 +++ b/Source/sprite.hpp
 @@ -16,8 +16,8 @@ EXTERN_GLOBAL_ARRAY(Vert, gTileVerts_7036D0, 8);
@@ -4695,7 +4783,7 @@ index 263f693..ccb0ec8 100644
  EXTERN_GLOBAL(Sprite_8*, gSprite_8_703820);
  
 diff --git a/Source/text_0x14.cpp b/Source/text_0x14.cpp
-index 78c7432..90f818c 100644
+index 78c7432..af20801 100644
 --- a/Source/text_0x14.cpp
 +++ b/Source/text_0x14.cpp
 @@ -1,4 +1,5 @@
@@ -4714,7 +4802,7 @@ index 78c7432..90f818c 100644
 +// the blocks outlive the objects and are reused: they are created once, with room for the longest language.
 +// nothrow: only with it can the compiler not assume that new succeeded, and the test after it stays in the code.
 +#define N64_TEXT_SPARE_KEYS 64u
-+#define N64_TEXT_SPARE_BYTES (16u * 1024u)
++#define N64_TEXT_SPARE_BYTES (24u * 1024u) // Brazilian Portuguese (p.gxt) is ~17 KB longer than English
 +static inline bool N64_TextFits(u32 size, u32 capacity, bool allocated)
 +{
 +    return allocated && size <= capacity;
@@ -4763,7 +4851,16 @@ index 78c7432..90f818c 100644
  
      if (!field_0_data)
      {
-@@ -198,7 +237,11 @@ u16 text_0x14::ToUpper_5B5AD0(wchar_t a2)
+@@ -192,13 +231,20 @@ u16 text_0x14::ToUpper_5B5AD0(wchar_t a2)
+         case 'i':
+         case 'r':
+         case 's':
++#ifdef N64
++        case 'p': // Brazilian Portuguese (p.gxt, made by tools/make_pt_gxt.py): accented letters use the same glyph codes as Spanish
++#endif
+             if (a2 >= 'a' && a2 <= 'z')
+             {
+                 return a2 - ' ';
              }
              if (a2 >= 0x80 && a2 <= 0xFF)
              {
@@ -4775,7 +4872,7 @@ index 78c7432..90f818c 100644
              }
              break;
      }
-@@ -395,6 +438,13 @@ bool text_0x14::KeyExists_5B5FA0(const char_type* pIdStr)
+@@ -395,13 +441,20 @@ bool text_0x14::KeyExists_5B5FA0(const char_type* pIdStr)
      return TKeyFind_5B59E0(pIdStr);
  }
  
@@ -4783,13 +4880,21 @@ index 78c7432..90f818c 100644
 +#ifndef N64_LANG_DEFAULT
 +#define N64_LANG_DEFAULT 'e' // 'e' English, 's' Spanish (the game switches language on the Options page)
 +#endif
-+char gN64Language = N64_LANG_DEFAULT; // language chosen on the Options page ('e' English, 's' Spanish); applies to the menu and the game
++char gN64Language = N64_LANG_DEFAULT; // language chosen on the Options page ('e' English, 's' Spanish, 'p' Brazilian Portuguese); applies to the menu and the game
 +#endif
 +
  MATCH_FUNC(0x5B5FB0)
  text_0x14::text_0x14()
  {
-@@ -409,10 +459,22 @@ text_0x14::text_0x14()
+     gRegistry_6FF968.Get_Option_586F00("language", reinterpret_cast<BYTE*>(gTmpBuffer_67C598), sizeof(gTmpBuffer_67C598));
+ 
+     if (gTmpBuffer_67C598[0] == 'e' || gTmpBuffer_67C598[0] == 'f' || gTmpBuffer_67C598[0] == 'g' || gTmpBuffer_67C598[0] == 'i' ||
+-        gTmpBuffer_67C598[0] == 's' || gTmpBuffer_67C598[0] == 'j' || gTmpBuffer_67C598[0] == 'r')
++        gTmpBuffer_67C598[0] == 's' || gTmpBuffer_67C598[0] == 'p' || gTmpBuffer_67C598[0] == 'j' || gTmpBuffer_67C598[0] == 'r')
+     {
+         field_10_lang_code = gTmpBuffer_67C598[0];
+     }
+@@ -409,10 +462,22 @@ text_0x14::text_0x14()
      {
          field_10_lang_code = 'e';
      }
@@ -4814,6 +4919,36 @@ index 78c7432..90f818c 100644
 +    text.Load_5B5E90();
 +}
 +#endif
+diff --git a/Source/text_0x14.hpp b/Source/text_0x14.hpp
+index c6ded84..212d284 100644
+--- a/Source/text_0x14.hpp
++++ b/Source/text_0x14.hpp
+@@ -21,10 +21,12 @@ class text_tdat
+ 
+     ~text_tdat() // inline 0x4C2430
+     {
++#ifndef N64 // the block outlives the object: see TDAT_Load_5B5A80
+         if (field_0_data)
+         {
+             delete[] field_0_data;
+         }
++#endif
+         field_0_data = 0;
+     }
+     BYTE* field_0_data;
+@@ -43,10 +45,12 @@ public:
+ 
+     ~text_tkey() // inline 0x4C2400
+     {
++#ifndef N64 // the block outlives the object: see TKEY_Load_5B5960
+         if (field_0_tKey)
+         {
+             delete[] field_0_tKey;
+         }
++#endif
+         field_0_tKey = 0;
+     }
+     text_0xC* field_0_tKey;
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
 index a150294..8237920 100644
 --- a/Source/winmain.cpp
@@ -5150,121 +5285,3 @@ index a150294..8237920 100644
 +#endif
  }
 \ No newline at end of file
-diff --git a/Source/Frontend.hpp b/Source/Frontend.hpp
-index e7545b9..38c2b6c 100644
---- a/Source/Frontend.hpp
-+++ b/Source/Frontend.hpp
-@@ -126,8 +126,16 @@ struct MenuPage_0xBCA
- 
-     u16 field_0_number_of_options;
-     u16 field_2_number_of_elements;
-+#ifdef N64
-+    menu_option_0x82 field_4_options_array[11]; // the Options page has 10 rows and "back"
-+#else
-     menu_option_0x82 field_4_options_array[10];
-+#endif
-+#ifdef N64
-+    menu_element_0x6E field_518_elements_array[20]; // the Options page has 10 rows of 2 arrows
-+#else
-     menu_element_0x6E field_518_elements_array[15];
-+#endif
-     kind_beaver_6 field_B8A[10];
-     u16 field_BC6_current_option_idx;
-     s16 field_BC8_default_option_idx;
-diff --git a/Source/TrafficLights_194.cpp b/Source/TrafficLights_194.cpp
-index ce99424..818d57a 100644
---- a/Source/TrafficLights_194.cpp
-+++ b/Source/TrafficLights_194.cpp
-@@ -88,8 +88,8 @@ void TrafficLight_20::Init_5C1D00(u8 x, u8 y, u8 w, u8 h)
-         // OK
-         gObject_5C_6F8F84->NewPhysicsObj_5299B0(objects::traffic_light_hull_170, Fix16(x + (w / 2)), Fix16(y) - kFpOne_7055E4, kFpTwo_7055E0 + zpos, kAng180_705762);
-         field_0_north_headlight_obj = gObject_5C_6F8F84->NewPhysicsObj_5299B0(objects::traffic_light_lighting_255,
--                                                          Fix16(x + (w / 2)) - kFpThreeThirtySeconds_7055FC - kFpOne_7055E4,
--                                                          Fix16(y),
-+                                                          Fix16(x + (w / 2)),
-+                                                          Fix16(y) - kFpOne_7055E4 - kFpThreeThirtySeconds_7055FC,
-                                                           zpos + kFpTwo_7055E0,
-                                                           kAng180_705762);
-         field_0_north_headlight_obj->SetSpriteIdOffset_5290C0(0);
-diff --git a/Source/ObjectDefinitions_8CA8.cpp b/Source/ObjectDefinitions_8CA8.cpp
-index 234cd32..c5cc599 100644
---- a/Source/ObjectDefinitions_8CA8.cpp
-+++ b/Source/ObjectDefinitions_8CA8.cpp
-@@ -346,6 +346,16 @@ void InitMapObjectOverrides()
-     printf("MapObjectOverride_54 array loaded!\n");
- }
- 
-+// Tyre marks (and their copies, see CloneRemappedDefinitions_533C90): steps of game logic in each of their 4 phases. The PC's 45 keep
-+// up to 360 on screen while a car spins, each one a sprite to update and two triangles to draw.
-+#ifdef N64
-+#ifndef N64_SKID_PHASE_STEPS
-+#define N64_SKID_PHASE_STEPS 15
-+#endif
-+#else
-+#define N64_SKID_PHASE_STEPS 45
-+#endif
-+
- void InitCodeObjectTemplates()
- {
-     gCodeObjectTemplates_6F9038[0] = CodeObjectTemplate_6C(149 ,1 ,0 ,0 ,0 ,0 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpOne_6FCE0C ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,28 ,0 ,1 ,1 ,0 ,0 ,0 ,1);
-@@ -457,10 +467,10 @@ void InitCodeObjectTemplates()
-     gCodeObjectTemplates_6F9038[106] = CodeObjectTemplate_6C(281 ,1 ,0 ,282 ,0 ,1 ,11 ,13 ,4 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 , kFpOne64th_6FCEB0 * Fix16(48) , kFpOne64th_6FCEB0 * Fix16(52) ,kFpZeroForStaticInit_6FCE08 ,10 ,0 ,0 ,1 ,0 ,1 ,0 ,1);
-     gCodeObjectTemplates_6F9038[107] = CodeObjectTemplate_6C(282 ,1 ,0 ,0 ,0 ,0 ,0 ,12 ,4 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 , kFpOne64th_6FCEB0 * Fix16(48) ,kFpOne64th_6FCEB0 * Fix16(52) ,kFpZeroForStaticInit_6FCE08 ,10 ,0 ,0 ,1 ,0 ,0 ,0 ,1);
-     gCodeObjectTemplates_6F9038[108] = CodeObjectTemplate_6C(256 ,1 ,0 ,0 ,0 ,0 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,1);
--    gCodeObjectTemplates_6F9038[109] = CodeObjectTemplate_6C(253 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
--    gCodeObjectTemplates_6F9038[110] = CodeObjectTemplate_6C(144 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
--    gCodeObjectTemplates_6F9038[111] = CodeObjectTemplate_6C(121 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
--    gCodeObjectTemplates_6F9038[112] = CodeObjectTemplate_6C(118 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,45 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
-+    gCodeObjectTemplates_6F9038[109] = CodeObjectTemplate_6C(253 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
-+    gCodeObjectTemplates_6F9038[110] = CodeObjectTemplate_6C(144 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
-+    gCodeObjectTemplates_6F9038[111] = CodeObjectTemplate_6C(121 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
-+    gCodeObjectTemplates_6F9038[112] = CodeObjectTemplate_6C(118 ,4 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,0 ,1 ,1 ,4 ,N64_SKID_PHASE_STEPS ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,2 ,0 ,0 ,2 ,0 ,0 ,0 ,1);
-     gCodeObjectTemplates_6F9038[113] = CodeObjectTemplate_6C(295 ,8 ,2 ,0 ,0 ,1 ,0 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,-1 ,1 ,1 ,4 ,3 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,5 ,0 ,1 ,1 ,0 ,0 ,1 ,1);
-     gCodeObjectTemplates_6F9038[114] = CodeObjectTemplate_6C(128 ,1 ,3 ,0 ,0 ,1 ,7 ,0 ,1 ,kFpPoint4_6F8FE8 ,kFpZeroForStaticInit_6FCE08 ,50 ,1 ,1 ,4 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,kFpZeroForStaticInit_6FCE08 ,28 ,4 ,1 ,1 ,1 ,1 ,0 ,1);
-     gCodeObjectTemplates_6F9038[115] = CodeObjectTemplate_6C(192 ,0 ,3 ,259 ,259 ,1 ,8 ,0 ,2 ,kFpPoint4_6F8FE8 ,kFpZeroForStaticInit_6FCE08 ,8 ,1 ,1 ,1 ,0 ,0 ,kFpZeroForStaticInit_6FCE08 ,kFpQuarter_6FCE60 ,kFpQuarter_6FCE60 ,kFpQuarter_6FCE60 ,0 ,0 ,1 ,1 ,1 ,0 ,0 ,1);
-diff --git a/Source/PublicTransport.cpp b/Source/PublicTransport.cpp
-index 9b72d26..876efdc 100644
---- a/Source/PublicTransport.cpp
-+++ b/Source/PublicTransport.cpp
-@@ -873,6 +873,11 @@ MATCH_FUNC(0x5794b0)
- void PublicTransport_181C::SetupTrainAndBusStops_5794B0()
- {
-     char Buffer[8];
-+#ifdef N64
-+    // Global, and it only went up: a second game on the same power-on went on walking past the end of the 100 stations of field_0_stations,
-+    // so whatever memory followed was taken for bus stops.
-+    gStationCount_6FF1CC = 0;
-+#endif
-     byte_6FF1CD = 0;
-     dword_6FF1D0 = 0;
-     if (!bSkip_trains_67D550)
-diff --git a/Source/text_0x14.hpp b/Source/text_0x14.hpp
-index c6ded84..212d284 100644
---- a/Source/text_0x14.hpp
-+++ b/Source/text_0x14.hpp
-@@ -21,10 +21,12 @@ class text_tdat
- 
-     ~text_tdat() // inline 0x4C2430
-     {
-+#ifndef N64 // the block outlives the object: see TDAT_Load_5B5A80
-         if (field_0_data)
-         {
-             delete[] field_0_data;
-         }
-+#endif
-         field_0_data = 0;
-     }
-     BYTE* field_0_data;
-@@ -43,10 +45,12 @@ public:
- 
-     ~text_tkey() // inline 0x4C2400
-     {
-+#ifndef N64 // the block outlives the object: see TKEY_Load_5B5960
-         if (field_0_tKey)
-         {
-             delete[] field_0_tKey;
-         }
-+#endif
-         field_0_tKey = 0;
-     }
-     text_0xC* field_0_tKey;

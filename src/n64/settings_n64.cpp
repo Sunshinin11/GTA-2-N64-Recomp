@@ -1,4 +1,4 @@
-// The settings of the Options page, kept in the FlashRAM through the same layer as the saved games (ramfs_n64.cpp).
+// The settings of the Options page, kept in the cartridge SRAM through the same layer as the saved games (ramfs_n64.cpp).
 // Without a chip, or without a valid file, the game starts with the default values.
 #include <stdio.h>
 #include <stdint.h>
@@ -76,7 +76,7 @@ bool LanguageInRom(char code)
 Settings gLastSaved;
 } // namespace
 
-// At boot, after the FlashRAM is mounted and before the engine loads its text.
+// At boot, after the SRAM is mounted and before the engine loads its text.
 extern "C" void gta2_settings_load(void)
 {
     gLastSaved = Current();
@@ -105,7 +105,7 @@ extern "C" void gta2_settings_load(void)
     gta2_n64_set_population(s.population);
     gta2_n64_set_traffic(s.traffic);
     gta2_n64_set_margin(s.margin);
-    if ((s.language == 'e' || s.language == 's') && LanguageInRom(s.language))
+    if ((s.language == 'e' || s.language == 's' || s.language == 'p') && LanguageInRom(s.language))
     {
         gN64Language = s.language;
     }

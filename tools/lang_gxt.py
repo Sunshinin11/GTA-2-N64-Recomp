@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepares a language's .gxt: adds the N64 menu text.
 
-usage: lang_gxt.py <input.gxt> <output.gxt> <e|s> <menu.tsv>
+usage: lang_gxt.py <input.gxt> <output.gxt> <e|s|p> <menu.tsv>
 
 The GTA 2 .gxt format (PC, little-endian): 'GBL'+language+version(u16=100), then the chunks
 TKEY (12 bytes per text: u32 offset + 8-char key) and TDAT (zero-terminated UTF-16LE texts).
@@ -18,7 +18,7 @@ for i, ch in enumerate("àáâäæçèéêëìíîïòóôöùúûü"):         
     GLYPH[ch] = 151 + i
 GLYPH.update({'Ñ': 173, 'ñ': 174, '¿': 175, '¡': 176})
 
-MENU_COLUMN = {'e': 1, 's': 2}
+MENU_COLUMN = {'e': 1, 's': 2, 'p': 3}
 
 
 def enc(t):
