@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Converte scripts .scr do GTA 2 (PC, little-endian) para o N64 (big-endian).
+"""Converts GTA 2 .scr scripts (PC, little-endian) to N64 (big-endian).
 
-O motor le o .scr como blocos crus de memoria. Cada comando do script e' uma estrutura diferente
-(92 tipos no gta2_re); a tabela abaixo diz, por opcode, quais campos de 16/32 bits o motor le.
-Ela foi gerada a partir do codigo do gta2_re (tools/scr_tabela.json); campos de 8 bits nao mudam.
-Bytes do comando fora da tabela sao trocados como 16 bits (o caso comum), exceto os de 8 bits conhecidos.
+The engine reads the .scr as raw memory blocks. Each script command is a different structure
+(92 types in gta2_re); the table below says, per opcode, which 16/32-bit fields the engine reads.
+It was generated from the gta2_re code (tools/scr_table.json); 8-bit fields do not change.
+Command bytes outside the table are swapped as 16 bits (the common case), except known 8-bit ones.
 
-uso: scr_le2be.py <entrada> <saida>     (detecta: principal = 82656 bytes; missao = o resto)
+usage: scr_le2be.py <input> <output>     (detects: main = 82656 bytes; mission = anything else)
 """
 import json, os, struct, sys
 
-TAB = {int(k): v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scr_tabela.json'))).items()}
+TAB = {int(k): v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scr_table.json'))).items()}
 
 def swap16(buf, o):
     buf[o], buf[o + 1] = buf[o + 1], buf[o]
@@ -19,14 +19,14 @@ def swap32(buf, o):
     buf[o:o + 4] = buf[o:o + 4][::-1]
 
 def convert_commands(data, offs):
-    """data: bytearray com os comandos; offs: offsets (no proprio data) de todos os comandos"""
+    """data: bytearray with the commands; offs: offsets (within data) of all commands"""
     so = sorted(set(offs))
     nxt = {so[i]: (so[i + 1] if i + 1 < len(so) else len(data)) for i in range(len(so))}
     unknown = set()
     for o in so:
-        typ = struct.unpack_from('<H', data, o + 2)[0]       # le o tipo ANTES de trocar
+        typ = struct.unpack_from('<H', data, o + 2)[0]       # read the type BEFORE swapping
         size = nxt[o] - o
-        for k in range(0, 8, 2):                             # header: 4 campos de 16 bits
+        for k in range(0, 8, 2):                             # header: 4 16-bit fields
             swap16(data, o + k)
         ent = TAB.get(typ)
         if ent is None:
@@ -38,7 +38,7 @@ def convert_commands(data, offs):
             (swap32 if fs == 4 else swap16)(data, o + fo)
             done.update(range(fo, fo + fs))
         u8 = set(ent['b'])
-        for k in range(8, size - 1, 2):                      # resto: 16 bits, sem mexer em bytes de 8 bits
+        for k in range(8, size - 1, 2):                      # rest: 16 bits, without touching 8-bit bytes
             if k in done or k + 1 in done or k in u8 or k + 1 in u8: continue
             swap16(data, o + k)
     return unknown
@@ -54,11 +54,11 @@ def convert_main(b):
     tsz = struct.unpack_from('<H', b, t)[0]
     swap16(out, t)
     p = t + 2; end = p + tsz
-    while p < end:                                           # textos: id, zona, tipo, campo 6 (16 bits) + tamanho (8 bits)
+    while p < end:                                           # texts: id, zone, type, field 6 (16 bits) + size (8 bits)
         ln = out[p + 8]
         for k in range(0, 8, 2): swap16(out, p + k)
         p += 9 + ln
-    assert p == end, 'tabela de textos inconsistente'
+    assert p == end, 'inconsistent text table'
     return bytes(out), unk
 
 def convert_mission(b):
@@ -80,5 +80,5 @@ if __name__ == '__main__':
     src, dst = sys.argv[1], sys.argv[2]
     b = open(src, 'rb').read()
     out, unk = convert(b)
-    if unk: print('AVISO %s: opcodes sem tabela: %s' % (src, sorted(unk)))
+    if unk: print('WARNING %s: opcodes with no table: %s' % (src, sorted(unk)))
     open(dst, 'wb').write(out)

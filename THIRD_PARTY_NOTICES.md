@@ -2,7 +2,7 @@
 
 ## gta2-browser (M1sterMo) — MIT
 
-Parts of `port/compat/` and `port/n64/` were derived from the platform layer of
+Parts of `src/compat/` and `src/n64/` were derived from the platform layer of
 <https://github.com/M1sterMo/gta2-browser> and adapted for the Nintendo 64.
 
 MIT License
@@ -36,15 +36,21 @@ docs/). The files in port/patches modify the gta2_re decompilation
 terms. GTA2 itself is (c) Rockstar Games / Take-Two Interactive; no game files
 are included.
 
+## libdragon logo animation (N64brew) — MIT
+
+`src/n64/logo_n64.c` and `assets/intro/` come from
+<https://github.com/lambertjamesd/n64brew2025>, which sourced them from the N64brew-GameJam2024
+repository (Copyright (c) 2024 N64brew). The license text is in the header of `src/n64/logo_n64.c`.
+
 ## gta2_re (CriminalRETeam)
 
-Not included in this repository. `setup_engine.sh` downloads it from
-<https://github.com/CriminalRETeam/gta2_re> at a pinned commit; `patches/gta2_re_n64.patch` contains only our modifications.
+Its sources are not included in this repository (`tools/vendor/engine/` only holds the engine compiled from them). `setup_engine.sh` downloads it from
+<https://github.com/CriminalRETeam/gta2_re> at a pinned commit; `assets/patches/gta2_re_n64.patch` contains only our modifications.
 
 ## libdragon (DragonMinded)
 
-Used as an external SDK (Unlicense). Not included.
+Used as an external SDK (Unlicense). Its sources are not included; the prebuilt engine links it and `tools/vendor/bin/` holds its compiled host tools.
 
 ## Grand Theft Auto 2
 
-Property of Rockstar Games / Take-Two Interactive. No game assets, binaries or ROMs are part of this repository.
+Property of Rockstar Games / Take-Two Interactive. No original game assets, binaries or ROMs are part of this repository.

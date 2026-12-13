@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Linux (sistema de arquivos que diferencia caixa): cria em port/compat_ci links para os headers incluidos com outra caixa.
-Uso: python3 tools/ci_links.py   (rode depois do setup_engine.sh; idempotente)"""
+"""Linux (case-sensitive file system): creates links in src/compat_ci for the headers included with a different case.
+Usage: python3 tools/ci_links.py   (run after setup_engine.sh; idempotent)"""
 import os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-dirs = ['port/compat', 'port/compat_ci', 'port/n64', 'port/gta2_re/Source', 'port/gta2_re']
+dirs = ['src/compat', 'src/compat_ci', 'src/n64', 'src/gta2_re/Source', 'src/gta2_re']
 dirs = [os.path.join(root, d) for d in dirs]
 idx = {}
 for d in dirs:
@@ -14,7 +14,7 @@ for d in dirs:
             idx.setdefault(rel.lower(), os.path.join(dp, f))
 inc = re.compile(r'#\s*include\s*[<"]([^>"]+)[>"]')
 need = set()
-for sub in ['port', ]:
+for sub in ['src', ]:
     for dp, dn, fn in os.walk(os.path.join(root, sub)):
         if '3rdParty' in dp: continue
         for f in fn:
@@ -28,8 +28,8 @@ for n in sorted(need):
     if exact: continue
     t = idx.get(n.lower())
     if not t: continue
-    dst = os.path.join(root, 'port/compat_ci', n)
+    dst = os.path.join(root, 'src/compat_ci', n)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if not os.path.lexists(dst):
         os.symlink(t, dst); made += 1
-print('links criados:', made)
+print('links created:', made)

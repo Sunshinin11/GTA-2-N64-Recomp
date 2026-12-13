@@ -1,0 +1,38 @@
+# Text of the N64 Options page, added to each language's .gxt at build time by tools/lang_gxt.py.
+# Format: key<TAB>English<TAB>Spanish. Keys have at most 7 characters: the engine does not find longer ones.
+n64mus	MUSIC	MUSICA
+n64efx	EFFECTS	EFECTOS
+n64lang	LANGUAGE	IDIOMA
+n64tod	TIME OF DAY	HORA
+n64noon	NOON	MEDIODIA
+n64dusk	DUSK	ATARDECER
+n64mode	MODE	MODO
+n64perf	PERFORMANCE	RENDIMIENTO
+n64qual	QUALITY	CALIDAD
+n64lge	ENGLISH	ENGLISH
+n64lgs	ESPANOL	ESPANOL
+n64lim	LIMIT 30 FPS	LIMITE 30 FPS
+n64on	ON	SI
+n64off	OFF	NO
+quit2	Press A to quit play.	Pulsa A para dejar de jugar.
+quit3	Press B to go back.	Pulsa B para volver.
+n64rmb	RUMBLE	VIBRACION
+n64marg	TV MARGIN	MARGEN TV
+n64back	Press B for the main menu.	Pulsa B para ir al menu principal.
+n64chts	CHEATS	TRUCOS
+n64chnt	Press A to apply. Press B to exit.	Pulsa A para aplicar. Pulsa B para salir.
+n64done	DONE	LISTO
+n64c1	INVINCIBILITY	INVENCIBILIDAD
+n64c2	ALL WEAPONS	TODAS LAS ARMAS
+n64c3	MAX MONEY	DINERO MAXIMO
+n64c4	99 LIVES	99 VIDAS
+n64c5	MAX RESPECT	RESPETO MAXIMO
+n64c6	10X MULTIPLIER	MULTIPLICADOR 10X
+n64c7	FREE SHOPPING	COMPRAS GRATIS
+n64c8	KEEP WEAPONS	CONSERVAR ARMAS
+n64pop	PEDESTRIANS	PEATONES
+n64traf	TRAFFIC	TRAFICO
+n64low	LOW	BAJA
+n64med	MEDIUM	MEDIA
+n64high	HIGH	ALTA
+n64cred	CREDITS	CREDITOS

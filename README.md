@@ -1,267 +1,140 @@
-<div align="center">
+# N64 GTA2 Port
 
-# GTA 2 — Nintendo 64
+**Grand Theft Auto 2 (PC) running on the Nintendo 64.** The game logic from the
+[`gta2_re`](https://github.com/CriminalRETeam/gta2_re) decompilation runs on the console on top of a custom
+RDP renderer and audio, input and file layers built with [libdragon](https://github.com/n64brew/libdragon).
+The code is based on [GTA-2-N64-Recomp](https://github.com/Sunshinin11/GTA-2-N64-Recomp).
 
-**Complete PC-to-N64 port · Port completo da versão PC para N64**
+**Requires the Expansion Pak (8 MB RAM).** A full ROM is about 62 MiB.
 
-[🇺🇸 English](#english) · [🇧🇷 Português Brasileiro](#português-brasileiro)
+> **The game is not included.** This repository has no GTA 2 data, ROMs or original game binaries, and it does not
+> redistribute the `gta2_re` sources. You supply your own copy of the PC game. The ROM you build contains that
+> data, so it is for your personal use only: do not share it. Requests for game files or ROMs will be closed.
+>
+> Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
 
-**Expansion Pak required / Expansion Pak obrigatório · ~58 MB ROM**
+## Build a ROM
 
-</div>
+No Docker and no N64 toolchain needed, only [Python 3](https://www.python.org/).
 
----
+1. Clone this repository, or download and extract the latest **Release** zip (`N64GTA2Port-<version>.zip`). Both include the prebuilt engine and host tools for Windows and Linux x86-64 in `tools/vendor/`.
+2. Copy the `data` folder of your GTA 2 for PC into `gamedata/`, including `data/movie/intro.bik` if you want the intro movie. See [Game files you need](#game-files-you-need) for the list, and [gamedata/README.md](gamedata/README.md) for the accepted layouts, which include a `.zip` of your install folder.
+3. Run `build.cmd` on Windows, or `python3 tools/pack_rom.py` elsewhere.
+4. Your ROM is at `output/GTA 2 N64.z64`.
 
-<a id="english"></a>
+The first run takes several minutes because it converts the radio stations and the intro. Later runs reuse them. Converting the intro and limiting the peaks of the radios needs [ffmpeg](https://ffmpeg.org/) on `PATH`; without it the ROM is built with no intro.
 
-# GTA 2 for Nintendo 64 — PC Port
+To use data stored elsewhere: `build.cmd --gamedata "C:\Games\GTA2"`.
 
-A port of the PC game **Grand Theft Auto 2** to the **Nintendo 64**, built on the
-[`gta2_re`](https://github.com/CriminalRETeam/gta2_re) decompilation and [libdragon](https://github.com/DragonMinded/libdragon).
-The original game logic runs on the console (**Expansion Pak / 8 MB RAM required**) on top of a custom
-RDP renderer, audio, input and file layer. Tested on a real Nintendo 64 with the Expansion Pak and in the [ares](https://ares-emu.net/) emulator.
+### Game files you need
 
-> **This repository contains only the port's source code.**
-> It contains **no** part of GTA 2: no game data, no ROM, no binaries. It does not redistribute the
-> `gta2_re` sources either: `setup_engine.sh` downloads them from upstream at a pinned commit and applies
-> our changes as a patch. **You must supply your own copy of the game data.**
+All of these come from the `data` folder of your GTA 2 for PC install. Copying the whole folder is the simplest way: other files in it are ignored.
 
-Personal / educational project. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
+| Files | What they are | Needed |
+|---|---|---|
+| `e.gxt`, `s.gxt` | English and Spanish text | `e.gxt` is required. Without `s.gxt` there is no Spanish |
+| `fstyle.sty` | Menu and shared graphics | Yes |
+| `bil.gmp` `bil.sty` `bil.scr`, `ste.*`, `wil.*` | The three cities: map, graphics, main script | Yes |
+| `bil/`, `ste/`, `wil/` | Mission scripts of each city | Yes |
+| `lorne2{e,m,h}.gmp` + `.scr`, `mike1{e,m,h}.gmp` + `.scr`, `mike2{e,m,h}.gmp` + `.scr` | Bonus levels | Yes |
+| `nyc.gci` | Car data | Yes |
+| `test1.seq` | Level sequence | Yes |
+| `attract/` | Demo replays | Yes |
+| `keyboard/` | Keyboard layouts | Yes |
+| `frontend/` | Menu screens | Yes |
+| `audio/bil.*`, `ste.*`, `wil.*`, `fstyle.*` (`.raw` + `.sdt`) | Sound banks | Yes |
+| `gtaudio/*.wav` | Radio stations: `1`–`11`, `5a`–`11a` and `101a`, plus the city ambience heard on foot: `12` | Yes, unless built with fewer radios |
+| `movie/intro.bik` | **Intro movie (FMV).** Converted at build time; needs [ffmpeg](https://ffmpeg.org/) on `PATH` | Optional: without it, or without ffmpeg, the ROM has no intro |
 
-## Project status and features
+Run the ROM on a real N64 with an Expansion Pak and a compatible flashcart, or in an accurate emulator such as
+[ares](https://ares-emu.net/) with the Expansion Pak enabled.
 
-This project is **finished**: it is a playable port of GTA 2 for Nintendo 64, **not a tech demo**. The completed build preserves the PC version's game content, including the **Mad Island** bonus map absent from the PlayStation release, and has been tested on real N64 hardware using the Expansion Pak, as well as in ares. The full ROM is approximately **58 MB**.
+### Controls
 
-The game includes **English, Spanish and Brazilian Portuguese**, with PT-BR integrated into the game's native GXT text system rather than drawn as a translation overlay. It also includes two selectable presentation modes:
+| N64 | In game | In menus |
+|---|---|---|
+| D-pad | Move / turn | Navigate |
+| Analog | Turn only | Navigate |
+| A | Accelerate | Confirm |
+| B | Reverse. While paused: asks whether to quit the game (then A quits, B goes back) | Back |
+| Start | Pause | Confirm |
+| Z / L | Attack | |
+| R | Brake / jump | |
+| C-left | Next weapon | |
+| C-up | Enter / exit car. While paused: C-up + C-right + d-pad left together opens the cheat menu | |
+| C-right | Next radio station | |
+| C-down | Special (horn, etc.) | |
 
-- **PC mode:** extended camera distance and the coloured lighting system inspired by the original PC version.
-- **PSX mode:** reduced visual settings inspired by the PlayStation version, targeting a stable **30 FPS** on real N64 hardware in the developer's tests. This is a performance-oriented option, not a claim that the original PlayStation game ran at a locked 30 FPS.
+## Compile from source
 
-No further development, new features or support are currently planned. The repository remains available for reference and learning; forks are welcome.
+Needs [libdragon](https://github.com/n64brew/libdragon) (preview branch; CI uses the commit in
+[tools/libdragon.pin](tools/libdragon.pin)) installed at `/opt/libdragon` or in `N64_INST`, plus `git`, `patch`,
+`make` and `python3`. On Windows, use WSL.
 
-## Important: the game is NOT included
-
-This project is only the **port code**. **We do not provide, host, link or distribute GTA 2** in any form: no game data,
-no ROM, no ISO, no binaries. To build the ROM you need **your own legally obtained copy of the PC version of GTA 2**
-(Rockstar released the PC game as freeware in the past; getting and keeping a copy is your responsibility).
-The ROM you build contains the game's data, so **do not share it**: it is for your personal use only.
-Issues or pull requests asking for game files or ROMs will be closed.
-
-## Step-by-step tutorial
-
-1. **Install the tools** (see [Requirements](#requirements)): libdragon with its MIPS toolchain, plus `git`, `patch`, `make` and `python3`.
-   On Windows, do everything inside **WSL** (Ubuntu is fine).
-2. **Get the game data.** Install or extract your own copy of GTA 2 for PC and find its `data` folder
-   (it contains files such as `e.gxt`, `fstyle.sty`, `bil.gmp`, `audio/` and `gtaudio/`).
-   Copy that folder to `gta2_data/data`, **next to** (not inside) this repository:
-   ```
-   some-folder/
-   ├── GTA-2-N64-Recomp/     <- this repository
-   └── gta2_data/
-       └── data/             <- the GTA 2 "data" folder goes here
-   ```
-   Any other location works too: pass `GAME_DATA=/path/to/data` to the build.
-3. **Clone the repository** on a case-insensitive file system (on WSL: a Windows drive path such as `/mnt/c/...`):
-   ```bash
-   git clone https://github.com/Sunshinin11/GTA-2-N64-Recomp.git
-   cd GTA-2-N64-Recomp
-   ```
-4. **Download and patch the engine** (once). This fetches `gta2_re` from upstream at a pinned commit and applies our patch:
-   ```bash
-   bash setup_engine.sh
-   ```
-5. **Build the ROM.** This converts the game data (endianness, audio) and produces `gta2_recomp.z64`:
-   ```bash
-   bash build.sh
-   ```
-   (Using a different libdragon location? `N64_INST=/path/to/libdragon bash build.sh`)
-6. **Run it** on a real Nintendo 64 with an **Expansion Pak (8 MB RAM)** using compatible flashcart hardware, or in [ares](https://ares-emu.net/) (or another accurate emulator) with the Expansion Pak enabled.
-   Hold **Z** while the ROM boots to skip the menu and go straight into a map.
-
-If the build says a data file is missing, check that `GAME_DATA` points at the real GTA 2 `data` folder.
-The first build takes several minutes.
-
-## Requirements
-
-* **Linux, macOS, or Windows through WSL.** The checkout must be on a **case-insensitive** file system, because the
-  original sources use mixed-case `#include`s. On WSL that means building from a Windows drive path (`/mnt/c/...`);
-  default macOS volumes are fine.
-* [libdragon](https://github.com/DragonMinded/libdragon) (preview branch) with its MIPS toolchain, installed at
-  `/opt/libdragon` (or set `N64_INST=/path`). The build uses `audioconv64` and `mkdfs` from it.
-* `git`, `patch`, `make`, `python3` (standard library only).
-* **The GTA 2 game data** (GTA 2 was released as freeware by Rockstar): the game's `data` folder, placed at
-  `../gta2_data/data` (next to this repository) or passed as `GAME_DATA=/path/to/data`.
-
-### Game data used by the build
-
-`fstyle.sty`, `e.gxt`, `s.gxt`, the city maps (`bil`, `ste`, `wil`: `.gmp`, `.sty`, `.scr` and the mission folders), the bonus
-levels, `nyc.gci`, `test1.seq`, `attract/`, `keyboard/`, `frontend/` (menu screens), `audio/` (sound banks) and `gtaudio/` (radio WAVs).
-A missing file only prints a warning during the data step. `p.gxt` (Brazilian Portuguese text) is not part of the original game: if it is
-missing from the data folder, the data step generates it from `e.gxt` + `tools/pt_br.tsv` (`tools/make_pt_gxt.py`), so the language option
-(Options page) can switch between English, Spanish and Portuguese. The game font has no tilde glyphs, so `ã`/`õ` are drawn as `â`/`ô`.
-
-## Building on Windows (WSL) in one command
-
-From PowerShell, with the repository at `C:\path\to\GTA-2-N64-Recomp`:
-
-```powershell
-wsl --cd "C:\path\to\GTA-2-N64-Recomp" bash -lc "bash setup_engine.sh && bash build.sh"
+```bash
+bash setup_engine.sh   # once: downloads gta2_re at the pinned commit and applies the patch
+bash build.sh          # compiles and writes output/GTA 2 N64.z64
+bash build.sh engine   # or: only the engine, in build/engine/ (no game data needed)
+bash build.sh clean
 ```
 
-or open a WSL terminal and run the Quick start commands from `/mnt/c/path/to/GTA-2-N64-Recomp`.
+The decompiled sources use mixed-case `#include`s. On a case-sensitive file system, run
+`python3 tools/ci_links.py` after `setup_engine.sh`. In WSL, a Windows drive path (`/mnt/c/...`) also works.
+
+`bash setup_engine.sh --force` redoes the engine checkout. **Do not edit `src/gta2_re/` for changes you want to
+keep**: it is generated. Port changes to the engine live in `assets/patches/gta2_re_n64.patch`.
+
+After changing the code, run `bash build.sh engine` and copy `build/engine/` over `tools/vendor/engine/`: that prebuilt
+copy is what `build.cmd` and `tools/pack_rom.py` pack into the ROM.
+
 
 ## Build options
 
-Pass them to `build.sh` or `make -f Makefile.recomp`:
+Pass these to `make` or `build.sh`. Most stage options also exist on `tools/pack_rom.py` (see `--help`).
 
 | Option | Meaning |
 |---|---|
-| `GAME_DATA=/path/to/data` | Where the GTA 2 `data` folder is (default `../gta2_data/data`) |
-| `MAPS="bil ste wil"` | Cities to include (fewer = smaller ROM) |
-| `INCLUDE_FRONTEND=0` | Leave out the menu screens (smaller ROM; hold Z at boot to jump straight into the map) |
-| `RADIO_RATE=12000` | Radio sample rate in Hz (`8000` = smaller) |
+| `GAME_DATA=/path/to/data` | Where your GTA 2 data is (default `gamedata`) |
+| `MAPS="bil ste wil"` | Cities to include (fewer = smaller ROM). `pack_rom.py --maps` |
+| `INCLUDE_INTRO=0` | Leave out the intro movie (saves about 9.5 MB). `pack_rom.py --no-intro`, or `--intro-kbps` to change its quality |
+| `RADIO_RATE=12000` | Radio sample rate in Hz (`8000` = smaller). `pack_rom.py --radio-rate` |
 | `N64_INST=/path` | libdragon install location |
-| `OVERSCAN_X=36` `OVERSCAN_Y=28` | Safe-area borders in VI dots (640x480 base) so TVs/upscalers do not crop the picture edges. `0` = full image (emulator) |
+| `OVERSCAN_X=0` `OVERSCAN_Y=0` | Safe-area borders when the Options page's TV MARGIN is off. The default `0` is the full image. TV MARGIN on, for TVs that crop the edges, uses `24` and `16` (`N64_MARGIN_X` / `N64_MARGIN_Y`) |
 
-Rendering/tuning knobs (pass as `EXTRA_CFLAGS="-DNAME=value ..."`):
+Compile-time tuning, passed as `EXTRA_CFLAGS="-DNAME=value ..."`. These require compiling from source:
 
-| Define | Meaning |
-|---|---|
-| `N64_CAM_ZOOM_PCT=126` | Camera height. Higher = closer to the ground (sees less map, runs faster). 130 was the previous default; every 1% costs about 1.5% frame time |
-| `N64_LUZES=0` | Initial lighting (the Options menu MODE row sets it: PSX = off, PC = on). `0` = off (fastest), `1` = flat light per quad (~5% frame time, blocky), `2` = smooth per-corner light (~9%) |
-| `N64_LIGHT_GAIN=0.6` | Strength of coloured lights (1.0 = PC). Lower avoids blown-out red/neon tints |
-| `N64_AMBIENT_FLOOR=100` | Minimum ambient light (0-255) when lighting is on. `0` = as dark as the PC version |
-| `N64_CACHE_N=192` | Converted-texture cache slots (4 KB each). The measured peak is about 135 |
-| `N64_HEAP_RESERVE_KB=320` | RAM the renderer's speed caches must leave free for the engine (prevents "Out of memory" crashes) |
-
-`bash build.sh clean` removes the build output; `bash setup_engine.sh --force` redoes the engine checkout.
-
-## Repository layout
-
-| Path | What it is |
-|---|---|
-| `port/n64/` | Console platform layer: renderer (`render_n64.c`), audio, input (DirectInput stand-in), Win32/CRT stubs, RAM file system, entry points |
-| `port/compat/` | Small Win32 / DirectX / MSVC compatibility headers used to compile the decompiled engine with GCC |
-| `port/game_srcs.txt` | Engine source files compiled into the ROM |
-| `patches/gta2_re_n64.patch` | Our changes on top of `gta2_re` (pinned commit `02de8be`) |
-| `tools/` | Build-time data converters (little- to big-endian for maps/styles/text, audio, shared SFX bank) |
-| `Makefile.recomp`, `build.sh`, `setup_engine.sh` | Build system |
-
-`port/gta2_re/` and `port/compat_ci/` are generated by `setup_engine.sh` and are git-ignored.
-
-## Credits
-
-* **DMA Design / Rockstar Games**: the original GTA 2.
-* **CriminalRETeam / `gta2_re`**: the decompilation this port runs on.
-* **M1sterMo / `gta2-browser`**: the browser port whose platform-abstraction approach and compatibility headers this work started from (MIT, see `THIRD_PARTY_NOTICES.md`).
-* **libdragon**: N64 SDK, RDP/RSP/audio libraries.
-* **BigChat88 / [`N64GTA2Port`](https://github.com/BigChat88/N64GTA2Port)**: for the modifications and improvements made to this GTA 2 N64 port.
+| Define | Default | Meaning |
+|---|---|---|
+| `N64_CAM_ZOOM_QUALITY_PCT` | `116` | Camera height in quality mode. Higher = closer to the ground and faster |
+| `N64_CAM_ZOOM_PERF_PCT` | `126` | Camera height in performance mode |
+| `N64_KF_PED_PCT` | `100` | Pedestrians during a kill frenzy, as a percentage of the PC amount. Otherwise chosen on the Options page: pedestrians 35 / 40 / 50%, traffic 40 / 50 / 60% |
+| `N64_SKID_MAX` | `120` | Tyre marks alive at the same time. A car spinning on the spot reaches the limit: each mark is a sprite (engine limit: 360) |
+| `N64_SKID_PHASE_STEPS` | `15` | How long tyre marks last: game logic steps in each of their 4 phases (`45` = as on PC) |
+| `N64_DEBUG_OVERLAY` | `0` | `1` shows FPS, free RAM, the save system, the pedestrian counts, the sound counters and the frame counters (`skip`: frames with no image; `low`: game frames with almost nothing; `long`: gaps of 0.5 s or more) on screen, plus the busiest pieces of code (address and % of the CPU time) and, under `mem`, the code that spends the most time in `memset` and `memcpy`. A fatal error of the engine, or 30 s with no frame, stops on a crash screen that says why |
+| `N64_HUD_SCALE` | `1.25f` | Size of the HUD markers: bars, hearts, money, wanted level (`1.0f` = as on PC) |
+| `N64_PAGER_SCALE` | `1.5f` | Size of the pagers: mission clock and counter (`1.0f` = as on PC) |
+| `N64_HUD_INSET_LEFT` / `_RIGHT` / `_TOP` | `8.0f` / `16.0f` / `6.0f` | Distance of the HUD markers from the screen edges |
+| `N64_HUD_SHARP` | `1` | HUD and in-game text use full-resolution textures and whole-pixel positions. `0` = like the world |
+| `N64_GAME_320` | `1` | Gameplay at 320x240. `0` = gameplay at 640x240 |
+| `N64_MENU_320` | `1` | With `N64_GAME_320=0`: menus at 320x240. `0` = menus at 640x240 too |
+| `N64_LIGHTS` | `0` | Initial lighting: `0` off, `1` flat, `2` smooth. The Options menu time of day overrides it |
+| `N64_LIGHT_GAIN` | `0.6` | Strength of coloured lights (`1.0` = PC) |
+| `N64_AMBIENT_FLOOR` | `100` | Minimum ambient light, 0–255 (`0` = as dark as PC) |
+| `N64_CACHE_N` | `192` | Converted-texture cache slots (4 KB each) |
+| `N64_HEAP_RESERVE_KB` | `128` | RAM the renderer caches must leave free for the engine |
 
 
----
+## Credits and licensing
 
-<a id="português-brasileiro"></a>
+- **DMA Design / Rockstar Games:** the original GTA 2. GTA 2 is property of Rockstar Games / Take-Two Interactive.
+- **CriminalRETeam / `gta2_re`:** the decompilation this port runs on.
+- **Sunshinin11 / [`GTA-2-N64-Recomp`](https://github.com/Sunshinin11/GTA-2-N64-Recomp):** the N64 port this code is based on.
+- **M1sterMo / `gta2-browser`:** the browser port whose platform layer and compatibility headers parts of this work derive from (MIT).
+- **libdragon:** N64 SDK and RDP, RSP and audio libraries.
+- **N64brew / n64brew2025:** the libdragon logo animation (MIT).
 
-# GTA 2 para Nintendo 64 — Port da versão PC
+This project's own work is under the MIT license: see [LICENSE](LICENSE) for what it covers and what it does not. See also [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Port **completo e jogável** de **Grand Theft Auto 2 para PC** no **Nintendo 64**, baseado na reconstrução de código [`gta2_re`](https://github.com/CriminalRETeam/gta2_re) e na [libdragon](https://github.com/DragonMinded/libdragon). Não é um port da versão de PlayStation: o **modo PSX** é uma configuração visual e de desempenho do próprio port de PC.
+## AI Note
 
-A lógica do jogo é executada no console com um renderizador próprio para o RDP e camadas adaptadas de áudio, controles e arquivos. **Expansion Pak (8 MB de RAM) obrigatório.** Testado em Nintendo 64 real e no emulador [ares](https://ares-emu.net/).
-
-## Estado do projeto: finalizado
-
-Este é um **port finalizado, não uma demonstração técnica**. A ROM completa tem aproximadamente **58 MB** e preserva o conteúdo da versão PC, incluindo as cidades e o mapa bônus **Mad Island**, ausente na versão PlayStation.
-
-### Recursos e diferenças
-
-| Recurso | Descrição |
-|---|---|
-| **Origem do port** | Versão PC, utilizando a lógica reconstruída pelo `gta2_re` |
-| **Modo PSX** | Configuração visual inspirada nas limitações do PlayStation, voltada ao desempenho; **30 FPS** nos testes do desenvolvedor em N64 real |
-| **Modo PC** | Distância ampliada da câmera e iluminação colorida/dinâmica inspirada no PC; cerca de **23–25 FPS** nos testes do desenvolvedor |
-| **Conteúdo** | Conteúdo da versão PC preservado, incluindo **Mad Island** |
-| **Idiomas** | Inglês, espanhol e **português brasileiro** selecionáveis no menu |
-| **PT-BR nativo** | Tradução integrada ao sistema de textos **GXT** do jogo, não uma camada gráfica sobreposta |
-| **Hardware** | N64 real com Expansion Pak; também testado no ares |
-
-As taxas de quadros são resultados relatados dos testes do desenvolvedor, não uma garantia de desempenho constante em todas as situações. O modo PSX **não** utiliza código da versão PlayStation. O projeto está concluído; não há previsão atual de novos recursos ou suporte. Contribuições por forks são bem-vindas.
-
-## Importante: o jogo não está incluído
-
-O repositório disponibiliza **somente o código do port**. Não contém nem distribui dados comerciais do GTA 2, ROMs, ISOs ou binários do jogo. O script `setup_engine.sh` baixa o `gta2_re` original em uma revisão fixa e aplica as alterações necessárias. **Você precisa fornecer sua própria cópia legalmente obtida dos dados da versão PC.** Não compartilhe a ROM gerada, pois ela contém dados do jogo. O projeto é pessoal e educacional, sem afiliação ou endosso da Rockstar Games ou da Take-Two Interactive.
-
-## Como compilar e executar
-
-1. Instale a **libdragon** (branch preview) com a toolchain MIPS, além de `git`, `patch`, `make` e `python3`. No Windows, utilize **WSL**.
-2. Localize a pasta `data` da sua instalação do GTA 2 para PC, contendo arquivos como `e.gxt`, `fstyle.sty`, `bil.gmp`, `audio/` e `gtaudio/`.
-3. Coloque essa pasta em `../gta2_data/data`, ao lado do repositório, ou informe `GAME_DATA=/caminho/para/data`.
-4. Clone o repositório e execute os comandos:
-
-```bash
-git clone https://github.com/Sunshinin11/GTA-2-N64-Recomp.git
-cd GTA-2-N64-Recomp
-bash setup_engine.sh
-bash build.sh
-```
-
-5. O resultado é `gta2_recomp.z64`. Execute no N64 real com **Expansion Pak** e flashcart compatível, ou no **ares** com Expansion Pak habilitado. Segure **Z** na inicialização para pular o menu e entrar diretamente no mapa.
-
-**Windows / PowerShell com WSL:**
-
-```powershell
-wsl --cd "C:\\path\\to\\GTA-2-N64-Recomp" bash -lc "bash setup_engine.sh && bash build.sh"
-```
-
-O código-fonte original utiliza `#include` com diferenças de maiúsculas e minúsculas. Por isso, o checkout precisa estar em um **sistema de arquivos sem diferenciação de caixa**; no WSL, utilize um caminho em `/mnt/c/...`. A libdragon deve estar em `/opt/libdragon` ou ser informada por `N64_INST=/caminho`.
-
-### Dados usados na compilação
-
-O processo utiliza `fstyle.sty`, `e.gxt`, `s.gxt`, mapas das cidades (`bil`, `ste`, `wil`, incluindo `.gmp`, `.sty`, `.scr` e pastas de missões), níveis bônus, `nyc.gci`, `test1.seq`, `attract/`, `keyboard/`, `frontend/`, `audio/` e `gtaudio/`.
-
-Se `p.gxt` não existir nos dados originais, o processo de compilação o gera a partir de `e.gxt` e `tools/pt_br.tsv`, usando `tools/make_pt_gxt.py`. A seleção de idiomas fica no menu de opções. Como a fonte original não contém alguns caracteres, `ã` e `õ` são exibidos como `â` e `ô`.
-
-### Opções de compilação
-
-| Opção | Função |
-|---|---|
-| `GAME_DATA=/caminho/data` | Pasta dos dados originais |
-| `MAPS="bil ste wil"` | Cidades incluídas |
-| `INCLUDE_FRONTEND=0` | Remove telas do menu para reduzir a ROM |
-| `RADIO_RATE=12000` | Taxa de amostragem das rádios (Hz) |
-| `N64_INST=/caminho` | Instalação da libdragon |
-| `OVERSCAN_X=36 OVERSCAN_Y=28` | Margens seguras para TVs e upscalers |
-
-Ajustes do renderizador podem ser informados por `EXTRA_CFLAGS="-DNOME=valor ..."`:
-
-| Definição | Função |
-|---|---|
-| `N64_CAM_ZOOM_PCT=126` | Altura/distância da câmera; valores maiores mostram menos mapa |
-| `N64_LUZES=0` | Iluminação inicial; menu MODE alterna PSX/PC |
-| `N64_LIGHT_GAIN=0.6` | Intensidade das luzes coloridas |
-| `N64_AMBIENT_FLOOR=100` | Iluminação ambiente mínima |
-| `N64_CACHE_N=192` | Slots do cache de texturas convertidas |
-| `N64_HEAP_RESERVE_KB=320` | Memória reservada para o motor |
-
-Use `bash build.sh clean` para limpar a compilação e `bash setup_engine.sh --force` para refazer o checkout do motor.
-
-## Estrutura do repositório
-
-| Caminho | Conteúdo |
-|---|---|
-| `port/n64/` | Renderizador RDP, áudio, controles, compatibilidade Win32/CRT, sistema de arquivos em RAM e inicialização |
-| `port/compat/` | Cabeçalhos de compatibilidade Win32, DirectX e MSVC |
-| `port/game_srcs.txt` | Fontes do motor incluídas na ROM |
-| `patches/gta2_re_n64.patch` | Alterações sobre o `gta2_re`, revisão `02de8be` |
-| `tools/` | Conversores de dados, textos e áudio |
-| `Makefile.recomp`, `build.sh`, `setup_engine.sh` | Ferramentas de compilação |
-
-`port/gta2_re/` e `port/compat_ci/` são gerados pelo script de preparação e ignorados pelo Git.
-
-## Créditos
-
-- **DMA Design / Rockstar Games:** GTA 2 original.
-- **CriminalRETeam / gta2_re:** reconstrução do código usada no port.
-- **M1sterMo / gta2-browser:** referência inicial de abstração de plataforma e cabeçalhos de compatibilidade (MIT; consulte `THIRD_PARTY_NOTICES.md`).
-- **libdragon:** SDK e bibliotecas de RDP, RSP e áudio para N64.
-- **BigChat88 / [N64GTA2Port](https://github.com/BigChat88/N64GTA2Port):** pelas modificações e melhorias feitas neste port de GTA 2 para N64.
-
+The application was developed using AI. I'm just an enthusiast who wanted to create interesting projects. In this case, how it was achieved is not relevant to me.

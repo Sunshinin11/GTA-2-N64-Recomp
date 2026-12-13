@@ -1,4 +1,6 @@
-# ---- NADA do jogo / ROM / binarios ----
+# --- build output ---
+build/
+build_*/
 *.z64
 *.v64
 *.n64
@@ -7,12 +9,43 @@
 *.bin
 *.o
 *.d
-rom/
-gta2_data/
-data/
-filesystem*/
-filesystem*
-build*/
+*.map
+*.sym
+*.stripped
+*.sprite
+output/*
+!output/README.md
+
+# --- emulator save files ---
+*.flash
+*.eeprom
+*.ram
+*.sra
+*.srm
+*.sav
+*.eep
+*.fla
+*.state
+*.mpk
+
+# --- disc images, archives and dumps ---
+*.iso
+*.img
+*.cue
+*.chd
+*.7z
+*.rar
+*.zip
+*.part[0-9]*
+dump/
+dumps/
+extracted/
+
+# --- copyrighted game data: never commit ---
+# Bring your own GTA 2 files; see gamedata/README.md.
+gamedata/*
+!gamedata/.gitkeep
+!gamedata/README.md
 *.wav
 *.wav64
 *.gxt
@@ -24,40 +57,45 @@ build*/
 *.tga
 *.bik
 *.gci
+*.seq
+*.rep
+*.m1v
 
-# ---- motor baixado pelo setup_engine.sh (upstream + patch) ----
-port/gta2_re/
-port/compat_ci/
+# --- engine downloaded by setup_engine.sh (upstream + patch) ---
+src/gta2_re/
+src/compat_ci/
 
-# ---- lixo de trabalho ----
+# --- libdragon checked out by tools/fetch_libdragon.sh ---
+libdragon/
+
+# --- prebuilt engine and host tools are NOT committed (source only): build them, see tools/vendor/*/README.md ---
+tools/vendor/bin/*
+!tools/vendor/bin/README.md
+!tools/vendor/bin/build-tools.sh
+tools/vendor/engine/*
+!tools/vendor/engine/README.md
+*.exe
+hosttools/
+
+# --- python cache ---
+__pycache__/
+*.pyc
+
+# --- working clutter ---
 *.bak*
 *.log
 *_log.txt
-ares_*
-capturas/
-tmp*/
-_arquivo_limpeza/
+stage/
 
-# ---- imagens de disco, arquivos compactados, dumps e assets extraidos ----
-*.iso
-*.img
-*.cue
-*.chd
-*.7z
-*.rar
-*.zip
-*.part[0-9]*
-dump/
-dumps/
-assets/
-extracted/
-GTA 2/
+# --- tests: not part of this repository ---
+test/
+tests/
+*_test.*
+test_*.py
+run_tests.*
 
-# ---- saves de console/emulador ----
-*.eep
-*.sra
-*.fla
-*.mpk
-*.srm
-*.sav
-*.state
+# --- local editor / assistant settings ---
+.vscode/
+.idea/
+.claude/
+CLAUDE.md
