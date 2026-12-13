@@ -155,6 +155,7 @@ Rendering/tuning knobs (pass as `EXTRA_CFLAGS="-DNAME=value ..."`):
 * **CriminalRETeam / `gta2_re`**: the decompilation this port runs on.
 * **M1sterMo / `gta2-browser`**: the browser port whose platform-abstraction approach and compatibility headers this work started from (MIT, see `THIRD_PARTY_NOTICES.md`).
 * **libdragon**: N64 SDK, RDP/RSP/audio libraries.
+* **BigChat88 / [`N64GTA2Port`](https://github.com/BigChat88/N64GTA2Port)**: for the modifications and improvements made to this GTA 2 N64 port.
 
 
 ---
@@ -262,4 +263,5 @@ Use `bash build.sh clean` para limpar a compilação e `bash setup_engine.sh --f
 - **CriminalRETeam / gta2_re:** reconstrução do código usada no port.
 - **M1sterMo / gta2-browser:** referência inicial de abstração de plataforma e cabeçalhos de compatibilidade (MIT; consulte `THIRD_PARTY_NOTICES.md`).
 - **libdragon:** SDK e bibliotecas de RDP, RSP e áudio para N64.
+- **BigChat88 / [N64GTA2Port](https://github.com/BigChat88/N64GTA2Port):** pelas modificações e melhorias feitas neste port de GTA 2 para N64.
 
