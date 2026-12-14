@@ -1,5 +1,7 @@
 # GTA 2 for Nintendo 64
 
+[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/3783-grand-theft-auto-2/)
+
 **Grand Theft Auto 2 (PC) running on the Nintendo 64.** The game logic from the
 [`gta2_re`](https://github.com/CriminalRETeam/gta2_re) decompilation runs on the console on top of a custom
 RDP renderer and audio, input and file layers built with [libdragon](https://github.com/n64brew/libdragon).
