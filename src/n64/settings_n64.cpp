@@ -10,8 +10,8 @@ extern "C" int gta2_n64_get_volume(int which);                              // a
 extern "C" void gta2_n64_set_volume(int which, int v);
 extern "C" int gta2_n64_get_lights(void); // gbh_n64.cpp
 extern "C" void gta2_n64_set_lights(int v);
-extern "C" int gta2_n64_get_mode(void); // Camera.cpp
-extern "C" void gta2_n64_set_mode(int v);
+extern "C" int gta2_n64_get_real_speed(void); // winmain.cpp
+extern "C" void gta2_n64_set_real_speed(int on);
 extern "C" int gta2_n64_get_fps_limit(void); // main_n64.c
 extern "C" void gta2_n64_set_fps_limit(int on);
 extern "C" int gta2_n64_get_rumble(void); // main_n64.c
@@ -27,12 +27,12 @@ extern char gN64Language; // text_0x14.cpp
 namespace
 {
 const char kFile[] = "n64options";
-const char kMagic[4] = {'G', '2', 'O', '1'}; // the last character is the version of this layout
+const char kMagic[4] = {'G', '2', 'O', '2'}; // the last character is the version of this layout
 
 struct Settings
 {
     char magic[4];
-    uint8_t music, effects, lights, mode, fpsLimit;
+    uint8_t music, effects, lights, realSpeed, fpsLimit;
     char language;
     // last: files saved before these existed are shorter and stay valid
     uint8_t rumble, population, traffic;
@@ -48,7 +48,7 @@ Settings Current()
     s.music = static_cast<uint8_t>(gta2_n64_get_volume(0));
     s.effects = static_cast<uint8_t>(gta2_n64_get_volume(1));
     s.lights = static_cast<uint8_t>(gta2_n64_get_lights());
-    s.mode = static_cast<uint8_t>(gta2_n64_get_mode());
+    s.realSpeed = static_cast<uint8_t>(gta2_n64_get_real_speed() + 2); // 2 = off, 3 = on. 0 and 1 come from older ROMs: see gta2_settings_load
     s.fpsLimit = static_cast<uint8_t>(gta2_n64_get_fps_limit());
     s.language = gN64Language;
     s.rumble = static_cast<uint8_t>(gta2_n64_get_rumble());
@@ -87,8 +87,8 @@ extern "C" void gta2_settings_load(void)
     }
     Settings s;
     s.rumble = 1;
-    s.population = 0;
-    s.traffic = 0;
+    s.population = 1;
+    s.traffic = 1;
     s.margin = 0;
     const size_t got = fread(&s, 1, sizeof(s), f);
     fclose(f);
@@ -99,7 +99,10 @@ extern "C" void gta2_settings_load(void)
     gta2_n64_set_volume(0, s.music);
     gta2_n64_set_volume(1, s.effects);
     gta2_n64_set_lights(s.lights);
-    gta2_n64_set_mode(s.mode);
+    if (s.realSpeed >= 2) // it used to be on unless changed, and it is what made the picture stutter: an old setting is not followed
+    {
+        gta2_n64_set_real_speed(s.realSpeed == 3);
+    }
     gta2_n64_set_fps_limit(s.fpsLimit);
     gta2_n64_set_rumble(s.rumble);
     gta2_n64_set_population(s.population);

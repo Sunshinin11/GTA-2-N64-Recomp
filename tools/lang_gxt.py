@@ -17,6 +17,7 @@ for i, ch in enumerate("ÀÁÂÄÆÇÈÉÊËÌÍÎÏÒÓÔÖÙÚÛÜß"):       
 for i, ch in enumerate("àáâäæçèéêëìíîïòóôöùúûü"):          # 151..172
     GLYPH[ch] = 151 + i
 GLYPH.update({'Ñ': 173, 'ñ': 174, '¿': 175, '¡': 176})
+GLYPH.update({'Ã': GLYPH['Â'], 'ã': GLYPH['â'], 'Õ': GLYPH['Ô'], 'õ': GLYPH['ô']})  # the font has no tilde
 
 MENU_COLUMN = {'e': 1, 's': 2, 'p': 3}
 

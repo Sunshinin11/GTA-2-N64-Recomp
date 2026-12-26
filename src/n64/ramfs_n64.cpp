@@ -29,7 +29,7 @@ int gStored = 0, gFailed = 0;
 uint32_t gLastSize = 0, gLastPacked = 0;
 
 constexpr int kFramesBeforeSaving = 30;
-constexpr int kFramesBeforeRetry = 1800; // the save failed (no room or no RAM): keep it in RAM and try again later
+constexpr int kFramesBeforeRetry = 150; // the save failed (no room or no RAM): keep it in RAM and try again later
 
 void Unload(RamFile& f)
 {
@@ -270,7 +270,7 @@ extern "C" void gta2_ramfs_tick(void)
 // Saves now: writing the SRAM stops the game for a moment, so it is done behind the loading screen and not on the menu page that comes next.
 extern "C" void gta2_ramfs_save_now(void)
 {
-    if (gFlash && gRetryFrames == 0)
+    if (gFlash)
     {
         SaveChanged();
     }

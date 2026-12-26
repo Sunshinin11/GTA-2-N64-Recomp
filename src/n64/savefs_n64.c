@@ -23,7 +23,7 @@
 
 #define RECORD_MAGIC 0x47325356u /* "G2SV" */
 #define MAX_FILES    24          /* 8 profiles, 8 saved games, the high scores and room to spare */
-#define CHUNK_SIZE   16384
+#define CHUNK_SIZE   4096
 #define DELETED      0xFFFFFFFFu /* usize of a record that removes the file */
 #define ALIGN16(x)   (((x) + 15u) & ~15u)
 #define PIECE        512
@@ -85,19 +85,19 @@ static int save_write(const void *src, uint32_t offset, uint32_t len)
 /* ---- LZ. Tokens: 0x00-0x7F literal run of (t+1) bytes; 0x80-0xFF match of ((t&0x7F)+3) bytes at distance d (2 bytes, LE) ---- */
 #define LZ_MIN_MATCH 3
 #define LZ_MAX_MATCH (0x7F + LZ_MIN_MATCH)
-#define LZ_HASH_BITS 12
+#define LZ_HASH_BITS 10
 #define LZ_CHAIN     32
 
 /* only needed while a file is being saved: the RAM is the limit of this port */
 typedef struct {
-    int32_t last[1 << LZ_HASH_BITS];
+    int16_t last[1 << LZ_HASH_BITS];
     int16_t prev[CHUNK_SIZE];
     uint8_t chunk[CHUNK_SIZE + CHUNK_SIZE / 64 + 16];
 } lz_work_t;
 
 static uint32_t lz_compress(const uint8_t *in, uint32_t len, uint8_t *out, lz_work_t *w)
 {
-    int32_t *last = w->last;
+    int16_t *last = w->last;
     int16_t *prev = w->prev;
     uint32_t i = 0, o = 0, lit_start = 0;
 
@@ -178,14 +178,13 @@ static uint8_t *pack_file(const uint8_t *data, uint32_t len, uint32_t *out_len)
     lz_work_t *w = malloc(sizeof(*w));
     uint32_t o = 0;
 
-    if (!out || !w) {
-        free(out);
+    if (!out) {
         free(w);
         return NULL;
     }
     for (uint32_t pos = 0; pos < len;) {
         const uint32_t n = len - pos < CHUNK_SIZE ? len - pos : CHUNK_SIZE;
-        const uint32_t c = lz_compress(data + pos, n, w->chunk, w);
+        const uint32_t c = w ? lz_compress(data + pos, n, w->chunk, w) : n; /* no memory to compress: stored as it is */
         const int packed = c < n;
         const uint32_t stored = packed ? c : n;
         out[o++] = stored >> 8; out[o++] = stored & 0xFF;

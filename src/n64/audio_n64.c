@@ -187,7 +187,8 @@ static Wave *wave_get(const void *data, uint32_t len, int loops, int32_t ls, int
         int32_t s = ls > 0 ? ls : 0, e = (le < 0 || (uint32_t)le > len) ? (int32_t)len : le;
         if (e - s >= 4) {
             w->wf.loop_len = (e - s) / 2;
-            w->wf.loop_end = (e == (int32_t)len) ? 0 : e / 2;
+            if (!bits8) w->wf.len = e / 2; /* it never gets past the end of the loop */
+            else w->wf.loop_end = (e == (int32_t)len) ? 0 : e / 2;
         }
     }
     w->wf.read = wave_read;
@@ -210,6 +211,14 @@ void gta2_n64_audio_reserve(void)
         mixer_ch_play(c, &w);
         mixer_ch_stop(c);
     }
+    /* the radio and the speech are compressed and need bigger ones: made by playing a real one */
+    for (int c = NVOICE; c < NVOICE + NSTREAM; ++c) {
+        static wav64_t s;
+        wav64_open(&s, "rom:/data/gtaudio/1.wav64");
+        wav64_play(&s, c);
+        mixer_ch_stop(c);
+        wav64_close(&s);
+    }
 }
 
 void gta2_n64_fx_pool_init(void)
@@ -221,16 +230,21 @@ void gta2_n64_fx_pool_init(void)
 static Wave *g_fxlist[NWAVE];
 static int g_fxn;
 
+/* 16-bit effects play straight from the pool, without a copy through the mixer's buffers: those hand it so few samples at a time that each frame of sound
+ * took 7 passes over all the channels. The mixer reads a little past the end, so what follows the sound there (its loop, or silence) goes after it. */
+#define FX_TAIL 64u
+static inline uint32_t fx_bytes(const Wave *w) { return w->bits8 ? w->len : (uint32_t)w->wf.len * 2u; }
 /* whole cache lines for each block only; dma_read requires the same parity in RAM and ROM */
 static inline uint32_t fx_block_size(const Wave *w)
 {
-    return (w->len + (uint32_t)((uintptr_t)w->data & 1u) + 15u) & ~15u;
+    return (fx_bytes(w) + FX_TAIL + (uint32_t)((uintptr_t)w->data & 1u) + 15u) & ~15u;
 }
 
 static void fxcache_free(Wave *w)
 {
     if (!w->ram) return;
     w->ram = NULL; /* before freeing: a following read goes back to ROM */
+    w->wf.mem = NULL;
     int i = 0;
     while (g_fxlist[i] != w) ++i;
     --g_fxn;
@@ -239,8 +253,7 @@ static void fxcache_free(Wave *w)
     g_fxcache_bytes -= fx_block_size(w);
 }
 
-/* A place for sz bytes; there is room in total (see fxcache_touch). If it is split in pieces, moves the sounds down to join them. Safe at any moment:
- * the mixer copies from the pool only inside wave_read, in this same thread, and keeps no pointer to it. */
+/* A place for sz bytes, or NULL. Nothing moves to make room: the RSP may be playing from there */
 static uint8_t *fxpool_place(uint32_t sz, int *pos)
 {
     uint8_t *end = g_fxpool;
@@ -250,18 +263,7 @@ static uint8_t *fxpool_place(uint32_t sz, int *pos)
         end = blk + fx_block_size(g_fxlist[i]);
     }
     *pos = g_fxn;
-    if ((uint32_t)(g_fxpool + FXCACHE_MAX - end) >= sz) return end;
-    end = g_fxpool;
-    for (int i = 0; i < g_fxn; ++i) {
-        Wave *m = g_fxlist[i];
-        const uint32_t msz = fx_block_size(m);
-        const uint32_t odd = (uint32_t)(m->ram - (uint8_t *)m->ram_alloc);
-        memmove(end, m->ram_alloc, msz);
-        m->ram_alloc = end;
-        m->ram = end + odd;
-        end += msz;
-    }
-    return end;
+    return (uint32_t)(g_fxpool + FXCACHE_MAX - end) >= sz ? end : NULL;
 }
 
 /* puts the sound in the RAM cache the first time it plays, so that the mixer does not wait on the ROM in the middle of it */
@@ -270,7 +272,9 @@ static void fxcache_touch(Wave *w)
     w->last_use = ++g_fxcache_tick;
     if (w->ram || !g_fxpool || !in_rom(w->data) || w->len == 0 || w->len > FXCACHE_ITEM_MAX) return;
     const uint32_t sz = fx_block_size(w);
-    while (g_fxcache_bytes + sz > FXCACHE_MAX) { /* frees the least recently used, except what is playing: a loop that started long ago looks old, and would go on reading from ROM */
+    int pos;
+    uint8_t *blk;
+    while (!(blk = fxpool_place(sz, &pos))) { /* frees the least recently used, except what is playing: a loop that started long ago looks old, and would go on reading from ROM */
         Wave *old = NULL;
         for (int i = 0; i < g_fxn; ++i) {
             Wave *c = g_fxlist[i];
@@ -282,16 +286,20 @@ static void fxcache_touch(Wave *w)
         if (!old) return;
         fxcache_free(old);
     }
-    int pos;
-    uint8_t *blk = fxpool_place(sz, &pos);
     memmove(&g_fxlist[pos + 1], &g_fxlist[pos], (size_t)(g_fxn - pos) * sizeof(g_fxlist[0]));
     g_fxlist[pos] = w;
     ++g_fxn;
     uint8_t *ram = blk + ((uintptr_t)w->data & 1u);
     data_cache_hit_writeback_invalidate(blk, sz);
-    dma_read(ram, (uint32_t)((uintptr_t)w->data & 0x1FFFFFFFu), w->len);
+    dma_read(ram, (uint32_t)((uintptr_t)w->data & 0x1FFFFFFFu), fx_bytes(w));
     w->ram_alloc = blk;
     w->ram = ram;
+    if (!w->bits8 && !((uintptr_t)ram & 1u)) {
+        int16_t *s = (int16_t *)ram, *tail = s + w->wf.len;
+        for (int i = 0; i < (int)(FX_TAIL / 2u); ++i) tail[i] = w->wf.loop_len ? s[w->wf.len - w->wf.loop_len + i % w->wf.loop_len] : 0;
+        data_cache_hit_writeback_invalidate(blk, sz);
+        w->wf.mem = s;
+    }
     g_fxcache_bytes += sz;
 }
 

@@ -27,6 +27,10 @@ double gta2_n64_now_ms(void)
     return (double)timer_ticks() * 1000.0 / (double)TICKS_PER_SECOND;
 }
 
+/* Three: with two, a frame that misses its moment to be shown makes the next one wait for a free framebuffer */
+#ifndef N64_FRAMEBUFFERS
+#define N64_FRAMEBUFFERS 3
+#endif
 #ifndef N64_GAME_320
 #define N64_GAME_320 1 /* 1 = gameplay at 320x240 (half the pixels), 0 = gameplay at 640x240 */
 #endif
@@ -65,6 +69,7 @@ static void pad_rumble_off(void)
 {
     if (g_rumble_off) { joypad_set_rumble_active(JOYPAD_PORT_1, false); g_rumble_off = 0; }
 }
+void gta2_n64_rumble_stop(void) { pad_rumble_off(); } /* before something that takes a while: the controller is not looked after meanwhile */
 void gta2_n64_set_rumble(int on)
 {
     g_rumble_on = on != 0;
@@ -153,14 +158,14 @@ static void poll_input(void)
     cheat_combo_prev = cheat_combo;
     const int cheat_block = g_cheat_sel >= 0 || cheat_guard;
 #if N64_DEBUG_OVERLAY
-    /* to compare settings in the same spot, while paused: L = mode, R = pedestrians, C-down = traffic, Z = time of day. Not saved */
+    /* to compare settings in the same spot, while paused: L = real speed, R = pedestrians, C-down = traffic, Z = time of day. Not saved */
     if (pause_state == 1 && g_cheat_sel < 0)
     {
-        extern int gta2_n64_get_mode(void); extern void gta2_n64_set_mode(int v);             /* Camera.cpp */
+        extern int gta2_n64_get_real_speed(void); extern void gta2_n64_set_real_speed(int v); /* winmain.cpp */
         extern int gta2_n64_get_population(void); extern void gta2_n64_set_population(int v); /* Char_Pool.cpp */
         extern int gta2_n64_get_traffic(void); extern void gta2_n64_set_traffic(int v);       /* Char_Pool.cpp */
         extern int gta2_n64_get_lights(void); extern void gta2_n64_set_lights(int v);         /* gbh_n64.cpp */
-        if (pressed.l) gta2_n64_set_mode(!gta2_n64_get_mode());
+        if (pressed.l) gta2_n64_set_real_speed(!gta2_n64_get_real_speed());
         if (pressed.r) gta2_n64_set_population((gta2_n64_get_population() + 1) % 3);
         if (pressed.c_down) gta2_n64_set_traffic((gta2_n64_get_traffic() + 1) % 3);
         if (pressed.z) gta2_n64_set_lights(!gta2_n64_get_lights());
@@ -189,6 +194,27 @@ static void poll_input(void)
     if (menu || blank || g_cheat_sel >= 0) gta2_port_flush_key_events(!menu);
 }
 
+/* A piece of the text file of a language, straight from the cartridge (text_0x14.cpp). The file always is at the same place in it. */
+void gta2_n64_text_read(char lang, uint32_t offset, void *dst, uint32_t size)
+{
+    static char s_lang;
+    static uint32_t s_rom;
+    static uint8_t buf[512 + 32] __attribute__((aligned(16)));
+    if (lang != s_lang) {
+        char path[] = "data/e.gxt";
+        path[5] = s_lang = lang;
+        s_rom = dfs_rom_addr(path);
+        assertf(s_rom, "%s", path);
+    }
+    for (uint32_t from = (s_rom & 0x1FFFFFFFu) + offset, n; size > 0; from += n, dst = (char *)dst + n, size -= n) {
+        n = size < 512 ? size : 512;
+        const uint32_t skip = from & 7u;
+        data_cache_hit_writeback_invalidate(buf, sizeof(buf));
+        dma_read(buf, from - skip, (skip + n + 7u) & ~7u);
+        memcpy(dst, buf + skip, n);
+    }
+}
+
 int gta2_n64_gfx_active(void);
 /* Start choice, read by game_entry.cpp: -1 = original GTA 2 menu; 0 = bil (Industrial), 1 = ste (Residential), 2 = wil (Downtown)
  * straight into the map (no menu). Debug ROMs only (N64_DEBUG_OVERLAY): holding Z at power-on skips the menu: Z = bil, Z + C-down = ste, Z + C-left = wil. */
@@ -205,14 +231,14 @@ int main(void)
 {
     debug_init_isviewer();
     debug_init_usblog();
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, N64_FRAMEBUFFERS, GAMMA_NONE, FILTERS_RESAMPLE);
     console_init();
     console_set_debug(true);
     console_set_render_mode(RENDER_MANUAL);
 #if N64_GAME_320
     /* console_init() always selects 640x240: with both menus and gameplay at 320x240, smaller framebuffers leave about 307 KB more for the engine */
     display_close();
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, N64_FRAMEBUFFERS, GAMMA_NONE, FILTERS_RESAMPLE);
 #endif
     /* safe margin (overscan): without it, upscalers/TVs crop the edges (HUD, corners). Values in VI dots (640x480);
        adjust with -DN64_OVERSCAN_X=.. -DN64_OVERSCAN_Y=.. (0 = full image, as in the emulator). Must come AFTER console_init(). */
@@ -304,12 +330,6 @@ int gta2_n64_get_fps_limit(void) { return g_fps_limit; }
 void gta2_n64_set_fps_limit(int on) { g_fps_limit = on ? 1 : 0; }
 void gta2_n64_update_video_mode(void)
 {
-    static int s_fps_limit = -1;
-    if (g_fps_limit != s_fps_limit)
-    {
-        s_fps_limit = g_fps_limit;
-        display_set_fps_limit(g_fps_limit ? 30.0f : 0.0f);
-    }
     static int s_small = N64_GAME_320;
     const int in_menu = gta2_game_in_menu();
     const int small = N64_GAME_320 || (N64_MENU_320 && in_menu);
@@ -317,8 +337,8 @@ void gta2_n64_update_video_mode(void)
     if (small != s_small)
     {
         s_small = small;
-        if (small) display_change(RESOLUTION_320x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
-        else display_change(RESOLUTION_640x240, DEPTH_16_BPP, 2, GAMMA_NONE, FILTERS_DISABLED);
+        if (small) display_change(RESOLUTION_320x240, DEPTH_16_BPP, N64_FRAMEBUFFERS, GAMMA_NONE, FILTERS_RESAMPLE);
+        else display_change(RESOLUTION_640x240, DEPTH_16_BPP, N64_FRAMEBUFFERS, GAMMA_NONE, FILTERS_DISABLED);
     }
     const int mx = g_margin ? N64_MARGIN_X : N64_OVERSCAN_X, my = g_margin ? N64_MARGIN_Y : N64_OVERSCAN_Y;
     vi_set_borders((vi_borders_t){ mx, mx, my, my });

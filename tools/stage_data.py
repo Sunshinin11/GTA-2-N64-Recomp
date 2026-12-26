@@ -47,6 +47,10 @@ def py(script, *args):
     subprocess.run([sys.executable, os.path.join(HERE, script), *args], check=True)
 
 
+# Menu screens the N64 version never shows: a lost network game, and the notice of the PC demo (see Frontend.cpp)
+NOT_SHOWN = ("frontend/mplose.tga", "frontend/demoinfo.tga")
+
+
 def entries(maps, bonus, radios, frontend):
     out = ["fstyle.sty", "e.gxt", "s.gxt", "p.gxt"]
     for m in maps:
@@ -223,7 +227,7 @@ def stage(src, out, audioconv, maps=MAPS.split(), bonus=BONUS.split(), radios=RA
                 else:
                     rel = os.path.relpath(f, src).replace(os.sep, "/")
                 low = rel.lower()
-                if is_junk(low):
+                if is_junk(low) or low in NOT_SHOWN:
                     continue
                 dst = os.path.join(data, *low.split("/"))
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
