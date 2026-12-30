@@ -5,10 +5,11 @@ OBJ_DIR   = $(BUILD_DIR)/o
 ROM_NAME  = gta2_recomp
 ROM_OUTPUT = GTA 2 N64.z64
 N64_ROM_TITLE = "GTA 2 N64"
-N64_ROM_SAVETYPE = sram256k
+N64_ROM_SAVETYPE = none
+N64_ROM_CONTROLLER1 = n64,pak=controller
 N64_ROM_EXPANSIONPAK = required
 N64_INST ?= /opt/libdragon
-# Preview APIs in use: fmv_play, display_change, vi_set_borders. Saves go to 256 kbit (32 KB) SRAM (src/n64/savefs_n64.c).
+# Preview APIs in use: fmv_play, display_change, vi_set_borders. Saves go to the Controller Pak (src/n64/savefs_n64.c).
 LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 N64_CXXFLAGS ?= $(N64_CFLAGS)
@@ -42,7 +43,7 @@ PLAT   := win32_n64 dinput_n64 crt_n64 settings_n64 miles_n64 bink_n64 gbh_n64 v
 
 ENGINE_OBJS := $(addprefix $(OBJ_DIR)/src/gta2_re/Source/,$(addsuffix .o,$(ENGINE)))
 PLAT_OBJS   := $(addprefix $(OBJ_DIR)/src/n64/,$(addsuffix .o,$(PLAT)))
-OBJS := $(ENGINE_OBJS) $(PLAT_OBJS) $(OBJ_DIR)/src/n64/main_n64.o $(OBJ_DIR)/src/n64/exc_fix.o $(OBJ_DIR)/src/n64/render_n64.o $(BUILD_DIR)/src/n64/rsp_gta2map.o $(OBJ_DIR)/src/n64/audio_n64.o $(OBJ_DIR)/src/n64/intro_n64.o $(OBJ_DIR)/src/n64/logo_n64.o $(OBJ_DIR)/src/n64/savefs_n64.o
+OBJS := $(ENGINE_OBJS) $(PLAT_OBJS) $(OBJ_DIR)/src/n64/main_n64.o $(OBJ_DIR)/src/n64/exc_fix.o $(OBJ_DIR)/src/n64/render_n64.o $(BUILD_DIR)/src/n64/rsp_gta2map.o $(OBJ_DIR)/src/n64/audio_n64.o $(OBJ_DIR)/src/n64/intro_n64.o $(OBJ_DIR)/src/n64/logo_n64.o $(OBJ_DIR)/src/n64/savefs_n64.o $(OBJ_DIR)/src/n64/pak/cartao64.o
 
 # -fcheck-new: operator new returns null here instead of throwing. Without the flag the compiler assumes it succeeded and removes the
 # engine's own out of memory checks, so a failed allocation went on writing at address 0.
@@ -151,8 +152,8 @@ engine: $(ENGINE_ELF) $(LOGO_SPRITES)
 	cp $(LOGO_SPRITES) $(ENGINE_DIR)/intro/
 	$(if $(N64_TOOLFILES),cp $(N64_TOOLFILES) $(ENGINE_DIR)/)
 	@# ROM header settings, so pack_rom.py stays in sync with this Makefile.
-	@printf 'title=%s\ncategory=%s\nsavetype=%s\nexpansionpak=%s\nregionfree=%s\n' \
-		$(N64_ROM_TITLE) $(strip $(N64_ROM_CATEGORY)) $(strip $(N64_ROM_SAVETYPE)) $(strip $(N64_ROM_EXPANSIONPAK)) \
+	@printf 'title=%s\ncategory=%s\nsavetype=%s\ncontroller1=%s\nexpansionpak=%s\nregionfree=%s\n' \
+		$(N64_ROM_TITLE) $(strip $(N64_ROM_CATEGORY)) $(strip $(N64_ROM_SAVETYPE)) $(strip $(N64_ROM_CONTROLLER1)) $(strip $(N64_ROM_EXPANSIONPAK)) \
 		$(if $(strip $(N64_ROM_REGIONFREE)),1,0) > $(ENGINE_DIR)/rom.cfg
 .PHONY: engine
 

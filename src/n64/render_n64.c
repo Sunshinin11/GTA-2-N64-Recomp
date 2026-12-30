@@ -70,9 +70,11 @@ static int g_ublk_live;
 static rspq_block_t *g_blk_old[BLK_OLD_N];
 static uint32_t g_blk_old_f[BLK_OLD_N];
 static int g_blk_nold;
+static void hud_forget(void);
 static void blk_retire(rspq_block_t *b)
 {
     if (g_blk_nold >= BLK_OLD_N) {
+        hud_forget(); /* its blocks may call the ones freed here */
         rspq_wait();
         for (int i = 0; i < g_blk_nold; ++i) rspq_block_free(g_blk_old[i]);
         g_blk_nold = 0;
@@ -135,7 +137,7 @@ static int heap_has_room(void)
 static void ublk_reap(void)
 {
     for (int i = 0; i < g_blk_nold; ) {
-        if ((uint32_t)(g_frames - g_blk_old_f[i]) >= 4u) {
+        if ((uint32_t)(g_frames - g_blk_old_f[i]) >= 8u) {
             rspq_block_free(g_blk_old[i]);
             --g_blk_nold;
             g_blk_old[i] = g_blk_old[g_blk_nold];
@@ -1699,13 +1701,14 @@ static void run_cmds(const FCmd *cm, int n, const FVert *verts, float sx, float 
     for (int i = 0; i < n; ++i) draw_cmd(&cm[i], verts, sx, sy, IW, IH);
 }
 
-static void blk_run(const FCmd *cm, int n, const FVert *verts, float sx, float sy, int IW, int IH)
+/* The block of a phrase, recorded now if there is none; NULL = it has to be drawn directly */
+static Blk *blk_get(const FCmd *cm, int n, const FVert *verts, float sx, float sy, int IW, int IH)
 {
     const uint32_t id = (uint32_t)cm->rect[3] - 1u;
-    if (id >= BLK_N || n > BLK_DEP) { run_cmds(cm, n, verts, sx, sy, IW, IH); return; }
+    if (id >= BLK_N || n > BLK_DEP) return NULL;
     Blk *b = &g_blk[id];
     const uint32_t stamp = (uint32_t)cm->rect[2];
-        uint32_t sxb, syb;
+    uint32_t sxb, syb;
     memcpy(&sxb, &sx, 4);
     memcpy(&syb, &sy, 4);
     int ok = b->blk && b->stamp == stamp && b->nruns == (uint32_t)n && b->sxb == sxb && b->syb == syb;
@@ -1715,96 +1718,161 @@ static void blk_run(const FCmd *cm, int n, const FVert *verts, float sx, float s
             if (e->owner != b->down[d] || e->gen != b->dgen[d]) { ok = 0; break; }
         }
     }
-    if (ok) {
-        for (int d = 0; d < b->ndep; ++d) TOUCH(b->dslot[d]); /* keeps the slots protected */
-        rspq_block_run(b->blk);
-        s_valid = 0; s_up_slot = -1; s_persp = -1;
-
-        return;
-    }
+    if (ok) return b;
     if (b->blk) { blk_retire(b->blk); b->blk = NULL; }
     /* only records if all commands use valid texture tokens (no conversion/wait inside the block) */
     int ndep = 0;
     int dslot[BLK_DEP];
     for (int i = 0; i < n; ++i) {
         const FCmd *c = &cm[i];
-        if (c->kind != 0 || c->texture < TEX_TOKEN_BASE || c->texture >= TEX_TOKEN_BASE + CACHE_N) { run_cmds(cm, n, verts, sx, sy, IW, IH); return; }
+        if (c->kind != 0 || c->texture < TEX_TOKEN_BASE || c->texture >= TEX_TOKEN_BASE + CACHE_N) return NULL;
         const int sl = (int)(c->texture - TEX_TOKEN_BASE);
-        if (!g_c[sl].owner || !blockable(c, verts)) { run_cmds(cm, n, verts, sx, sy, IW, IH); return; }
+        if (!g_c[sl].owner || !blockable(c, verts)) return NULL;
         int j = 0;
         while (j < ndep && dslot[j] != sl) ++j;
         if (j == ndep) dslot[ndep++] = sl;
     }
-    if (!heap_has_room()) { run_cmds(cm, n, verts, sx, sy, IW, IH); return; } /* no free memory: draws directly */
+    if (!heap_has_room()) return NULL; /* no free memory: draws directly */
     s_valid = 0; s_up_slot = -1; s_persp = -1;
     s_rec = 1;
     rspq_block_begin();
     run_cmds(cm, n, verts, sx, sy, IW, IH);
-    rspq_block_t *nb = rspq_block_end();
+    b->blk = rspq_block_end();
     s_rec = 0;
     s_valid = 0; s_up_slot = -1; s_persp = -1;
-    if (!nb) { return; } /* should not happen; without a block this frame goes without the text */
-    b->blk = nb;
+    if (!b->blk) return NULL;
     b->stamp = stamp; b->nruns = (uint32_t)n; b->sxb = sxb; b->syb = syb; b->ndep = ndep;
     for (int d = 0; d < ndep; ++d) {
         b->dslot[d] = (uint16_t)dslot[d];
         b->down[d] = g_c[dslot[d]].owner;
         b->dgen[d] = g_c[dslot[d]].gen;
     }
-
-    rspq_block_run(nb);
+    return b;
 }
-
-/* The HUD changes little from one frame to the next, and building and drawing it takes 3 ms: it is recorded while drawn, and the next two frames repeat it */
-#define HUD_BLOCKS 5 /* the RSP may still be running the ones of the last frames */
-static struct { rspq_block_t *b; uint32_t frame; uint16_t slot[CACHE_N], n; } s_hudb[HUD_BLOCKS];
-static int s_hudb_last = -1, s_hudb_repeat;
-static uint32_t s_hudb_shown; /* last frame with it on */
-/* The game asks before drawing the HUD: 1 = not this time */
-int gta2_n64_hud_repeat(void)
+static void blk_show(const Blk *b)
 {
-    s_hudb_repeat = gta2_n64_world && s_hudb_last >= 0 && s_hudb_shown + 1 == g_frames && g_frames - s_hudb[s_hudb_last].frame < 3u;
-    return s_hudb_repeat;
-}
-static int hud_replay(void)
-{
-    if (!s_hudb_repeat) return 0;
-    s_hudb_repeat = 0;
-    for (int k = 0; k < s_hudb[s_hudb_last].n; ++k) TOUCH(s_hudb[s_hudb_last].slot[k]);
-    rspq_block_run(s_hudb[s_hudb_last].b);
+    for (int d = 0; d < b->ndep; ++d) TOUCH(b->dslot[d]); /* keeps the slots protected */
+    rspq_block_run(b->blk);
     s_valid = 0; s_up_slot = -1; s_persp = -1;
-    s_hudb_shown = g_frames;
-    return 1;
 }
-static int hud_record(const FCmd *cmds, int count, const FVert *verts, float sx, float sy, int IW, int IH)
+/* commands of the same phrase, from the first one */
+static int text_run(const FCmd *cm, int count)
 {
-    s_hudb_last = -1;
-    int k = 0;
-    while (k < HUD_BLOCKS && s_hudb[k].b && g_frames - s_hudb[k].frame < 7u) ++k;
-    if (k == HUD_BLOCKS || count < 1 || count > 200) return 0;
-    int n = 0;
-    static uint32_t seen[CACHE_N];
-    for (int i = 0; i < count; ++i) {
-        if (cmds[i].kind != 0 || cmds[i].rect[3] != 0) return 0; /* images, and texts that have a block of their own */
-        if (cmds[i].texture == TEX_BOX) continue;
-        if (!blockable(&cmds[i], verts)) return 0;
-        if (cmds[i].texture < TEX_TOKEN_BASE || cmds[i].texture >= TEX_TOKEN_BASE + CACHE_N) return 0; /* would convert a texture halfway */
-        const int s = (int)(cmds[i].texture - TEX_TOKEN_BASE);
-        if (seen[s] != g_frames + 1) { seen[s] = g_frames + 1; s_hudb[k].slot[n++] = (uint16_t)s; }
+    int n = 1;
+    while (n < count && cm[n].kind == 0 && cm[n].rect[3] == cm->rect[3] && cm[n].rect[2] == cm->rect[2]) ++n;
+    return n;
+}
+static void draw_list(const FCmd *cmds, int count, const FVert *verts, float sx, float sy, int IW, int IH)
+{
+    for (int c = 0; c < count; ) {
+        const FCmd *cm = &cmds[c];
+        if (cm->kind == 0 && cm->rect[3] != 0) { /* marked static text: tries the RSP block */
+            const int n = text_run(cm, count - c);
+            const Blk *b = blk_get(cm, n, verts, sx, sy, IW, IH);
+            if (b) blk_show(b); else run_cmds(cm, n, verts, sx, sy, IW, IH);
+            c += n;
+            continue;
+        }
+        draw_cmd(cm, verts, sx, sy, IW, IH);
+        ++c;
     }
-    s_hudb[k].n = (uint16_t)n;
-    if (!s_hudb[k].b && !heap_has_room()) return 0;
+}
+
+/* The HUD changes little from one frame to the next, and building and drawing it takes a few ms. It is split in parts (Hud.cpp): each one is recorded while
+ * drawn and the next two frames repeat it. One part per frame, in turns: all of them in the same frame made one of every three late, and that was a stutter. */
+#define HUD_PARTS 3
+#define HUD_BLOCKS 4 /* of each part: the RSP may still be running the ones of the last frames */
+#define HUD_TEXTS 8
+typedef struct { rspq_block_t *b; uint32_t frame; uint16_t slot[CACHE_N], n; } HudBlk;
+static HudBlk s_hudb[HUD_PARTS][HUD_BLOCKS];
+static struct { int last, empty, start, repeat; uint32_t frame, shown; } s_part[HUD_PARTS] = {{.last = -1}, {.last = -1}, {.last = -1}};
+static int s_parts; /* parts the game went through in this frame */
+/* The game asks before drawing each part of the HUD: 1 = not this time */
+int gta2_n64_hud_part(int p)
+{
+    extern int gta2_frame_mark(void); /* frame_n64.cpp */
+    if (!gta2_n64_world) return 0;
+    const int due = (g_frames + (uint32_t)p) % 3u == 0u || g_frames - s_part[p].frame >= 3u;
+    s_part[p].repeat = !due && (s_part[p].last >= 0 || s_part[p].empty) && s_part[p].shown + 1 == g_frames;
+    s_part[p].start = gta2_frame_mark();
+    s_parts = p + 1;
+    return s_part[p].repeat;
+}
+static void hud_touch(int p)
+{
+    if (s_part[p].last < 0) return;
+    const HudBlk *h = &s_hudb[p][s_part[p].last];
+    for (int k = 0; k < h->n; ++k) TOUCH(h->slot[k]);
+}
+static void hud_forget(void)
+{
+    for (int p = 0; p < HUD_PARTS; ++p) { s_part[p].last = -1; s_part[p].empty = s_part[p].repeat = 0; }
+    s_parts = 0;
+}
+static void hud_replay(int p)
+{
+    s_part[p].repeat = 0;
+    s_part[p].shown = g_frames;
+    if (s_part[p].last < 0) return;
+    hud_touch(p);
+    rspq_block_run(s_hudb[p][s_part[p].last].b);
+    s_valid = 0; s_up_slot = -1; s_persp = -1;
+}
+static uint32_t s_hud_seen[CACHE_N];
+static void hud_uses(HudBlk *h, int slot)
+{
+    if (s_hud_seen[slot] == g_frames + 1) { for (int k = 0; k < h->n; ++k) if (h->slot[k] == slot) return; }
+    s_hud_seen[slot] = g_frames + 1;
+    h->slot[h->n++] = (uint16_t)slot;
+}
+static int hud_record(int p, const FCmd *cmds, int count, const FVert *verts, float sx, float sy, int IW, int IH)
+{
+    s_part[p].last = -1;
+    s_part[p].empty = count == 0;
+    s_part[p].frame = s_part[p].shown = g_frames;
+    if (count == 0) return 1;
+    int k = 0;
+    while (k < HUD_BLOCKS && s_hudb[p][k].b && g_frames - s_hudb[p][k].frame < 7u) ++k;
+    if (k == HUD_BLOCKS || count > 200) return 0;
+    HudBlk *h = &s_hudb[p][k];
+    /* the phrases have a block of their own, which this one calls: recorded first, one recording cannot start inside another */
+    const Blk *text[HUD_TEXTS];
+    int ntext = 0;
+    h->n = 0;
+    for (int i = 0; i < count; ) {
+        const FCmd *cm = &cmds[i];
+        if (cm->kind != 0) return 0; /* images */
+        if (cm->rect[3] != 0) {
+            const int n = text_run(cm, count - i);
+            const Blk *b = ntext < HUD_TEXTS ? blk_get(cm, n, verts, sx, sy, IW, IH) : NULL;
+            if (!b) return 0;
+            for (int d = 0; d < b->ndep; ++d) hud_uses(h, b->dslot[d]);
+            text[ntext++] = b;
+            i += n;
+            continue;
+        }
+        ++i;
+        if (cm->texture == TEX_BOX) continue;
+        if (!blockable(cm, verts)) return 0;
+        if (cm->texture < TEX_TOKEN_BASE || cm->texture >= TEX_TOKEN_BASE + CACHE_N) return 0; /* would convert a texture halfway */
+        hud_uses(h, (int)(cm->texture - TEX_TOKEN_BASE));
+    }
+    if (!h->b && !heap_has_room()) return 0;
     s_valid = 0; s_up_slot = -1; s_persp = -1;
     s_rec = 1;
-    if (s_hudb[k].b) rspq_block_begin_reuse(s_hudb[k].b); else rspq_block_begin();
-    run_cmds(cmds, count, verts, sx, sy, IW, IH);
-    s_hudb[k].b = rspq_block_end();
+    if (h->b) rspq_block_begin_reuse(h->b); else rspq_block_begin();
+    ntext = 0;
+    for (int i = 0; i < count; ) {
+        if (cmds[i].rect[3] != 0) { blk_show(text[ntext++]); i += text_run(&cmds[i], count - i); }
+        else draw_cmd(&cmds[i++], verts, sx, sy, IW, IH);
+    }
+    h->b = rspq_block_end();
     s_rec = 0;
     s_valid = 0; s_up_slot = -1; s_persp = -1;
-    if (!s_hudb[k].b) return 1;
-    s_hudb[k].frame = s_hudb_shown = g_frames;
-    rspq_block_run(s_hudb[k].b);
-    s_hudb_last = k;
+    if (!h->b) return 1;
+    h->frame = g_frames;
+    rspq_block_run(h->b);
+    s_part[p].last = k;
     return 1;
 }
 
@@ -1827,8 +1895,8 @@ void gta2_n64_level_change(void)
     while (g_ublk_nspare > 0) rspq_block_free(g_ublk_spare[--g_ublk_nspare]);
     while (g_blk_nold > 0) rspq_block_free(g_blk_old[--g_blk_nold]);
     for (int i = 0; i < BLK_N; ++i) if (g_blk[i].blk) { rspq_block_free(g_blk[i].blk); g_blk[i].blk = NULL; }
-    for (int i = 0; i < HUD_BLOCKS; ++i) if (s_hudb[i].b) { rspq_block_free(s_hudb[i].b); s_hudb[i].b = NULL; }
-    s_hudb_last = -1; s_hudb_repeat = 0;
+    for (int p = 0; p < HUD_PARTS; ++p) for (int i = 0; i < HUD_BLOCKS; ++i) if (s_hudb[p][i].b) { rspq_block_free(s_hudb[p][i].b); s_hudb[p][i].b = NULL; }
+    hud_forget();
     s_valid = 0; s_up_slot = -1; s_persp = -1;
     gta2_frame_release();
 }
@@ -1900,8 +1968,9 @@ void gta2_n64_world_begin(void)
     ublk_reap();
     frame_open(640);
     gta2_n64_world = 1;
-    if (s_hudb_last >= 0 && g_frames - s_hudb[s_hudb_last].frame < 3u) /* it may be drawn again in this frame, after the map has taken the slots it needs */
-        for (int k = 0; k < s_hudb[s_hudb_last].n; ++k) TOUCH(s_hudb[s_hudb_last].slot[k]);
+    s_parts = 0;
+    for (int p = 0; p < HUD_PARTS; ++p) /* they may be drawn again in this frame, after the map has taken the slots it needs */
+        if (g_frames - s_part[p].frame <= 3u) hud_touch(p);
 }
 
 /* What stays for the whole session goes first, at the bottom of the heap. Created later, each block lands after whatever the first menu and
@@ -1968,18 +2037,13 @@ void gta2_n64_present(const void *cmds_, int cmdCount, const void *verts_, int v
     const int IW = (int)SCR_W, IH = (int)SCR_H;
     const float sx = g_last_sx, sy = g_last_sy;
 
-    if (in_game && (hud_replay() || hud_record(cmds, cmdCount, verts, sx, sy, IW, IH))) cmdCount = 0;
-    for (int c = 0; c < cmdCount; ) {
-        const FCmd *cm = &cmds[c];
-        if (cm->kind == 0 && cm->rect[3] != 0) { /* marked static text: tries the RSP block */
-            int n = 1;
-            while (c + n < cmdCount && cmds[c + n].kind == 0 && cmds[c + n].rect[3] == cm->rect[3] && cmds[c + n].rect[2] == cm->rect[2]) ++n;
-            blk_run(cm, n, verts, sx, sy, IW, IH);
-            c += n;
-            continue;
-        }
-        draw_cmd(cm, verts, sx, sy, IW, IH);
-        ++c;
+    const int parts = in_game ? s_parts : 0;
+    s_parts = 0;
+    draw_list(cmds, parts ? s_part[0].start : cmdCount, verts, sx, sy, IW, IH);
+    for (int p = 0; p < parts; ++p) {
+        const int from = s_part[p].start, n = (p + 1 < parts ? s_part[p + 1].start : cmdCount) - from;
+        if (s_part[p].repeat) hud_replay(p);
+        else if (!hud_record(p, cmds + from, n, verts, sx, sy, IW, IH)) draw_list(cmds + from, n, verts, sx, sy, IW, IH);
     }
 
 #if N64_DEBUG_OVERLAY

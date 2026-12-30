@@ -1,5 +1,5 @@
-// The settings of the Options page, kept in the cartridge SRAM through the same layer as the saved games (ramfs_n64.cpp).
-// Without a chip, or without a valid file, the game starts with the default values.
+// The settings of the Options page, kept in the Controller Pak through the same layer as the saved games (ramfs_n64.cpp).
+// Without one, or without a valid file, the game starts with the default values.
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -76,7 +76,7 @@ bool LanguageInRom(char code)
 Settings gLastSaved;
 } // namespace
 
-// At boot, after the SRAM is mounted and before the engine loads its text.
+// At boot, after the pak is mounted and before the engine loads its text.
 extern "C" void gta2_settings_load(void)
 {
     gLastSaved = Current();
@@ -115,7 +115,7 @@ extern "C" void gta2_settings_load(void)
     gLastSaved = Current();
 }
 
-// On leaving the Options page. The file reaches the chip a moment later (gta2_ramfs_tick).
+// On leaving the Options page. The file reaches the pak a moment later (gta2_ramfs_tick).
 extern "C" void gta2_settings_save(void)
 {
     const Settings s = Current();

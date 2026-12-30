@@ -19,6 +19,8 @@ extern "C" int Gta2Port_InFrontend(); // winmain.cpp
 extern "C" void gta2_ramfs_mount(void); // ramfs_n64.cpp
 extern "C" void gta2_settings_load(void); // settings_n64.cpp
 extern "C" void gta2_ramfs_tick(void);
+extern "C" int gta2_ramfs_take_error(void);
+extern "C" void Gta2Port_SaveFailed(int why); // Hud.cpp
 extern "C" int gta2_n64_boot_map; // main_n64.c: -1 = menu, 0..2 = direct map
 
 namespace
@@ -93,6 +95,14 @@ extern "C" int gta2_game_init(void)
 extern "C" int gta2_game_frame(void)
 {
     gta2_ramfs_tick();
+    if (gStarted && !Gta2Port_InFrontend())
+    {
+        const int failed = gta2_ramfs_take_error();
+        if (failed)
+        {
+            Gta2Port_SaveFailed(failed);
+        }
+    }
     return gStarted ? Gta2Port_RunLoopSlice() : 1;
 }
 

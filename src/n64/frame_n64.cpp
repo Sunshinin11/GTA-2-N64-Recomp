@@ -24,7 +24,7 @@ int32_t gFrameWidth = 640;
 // N64: cache of HUD pieces that only change now and then (e.g.: gang respect bars). The piece is drawn
 // normally and the generated commands/vertices are kept; in the following frames, if the key (draw inputs) is the
 // same, the kept commands are replayed without going through the sprite engine (which costs ~40 us per sprite).
-// Only keeps pieces made purely of triangles (kind 0). Only valid for consecutive frames: if the piece goes frames
+// Only keeps pieces made purely of triangles (kind 0). Only valid for kHudAge frames: if the piece goes longer
 // without being requested, the commands' texture slots may have been reused and the cache is discarded.
 struct HudCacheSlot
 {
@@ -96,14 +96,17 @@ bool ensureRoom(std::vector<T>& v, size_t extra)
 //  1) the letters of a DrawText call are regrouped by texture (a repeated letter becomes a single command);
 //  2) the result is kept: if the next frame draws exactly the same text (same phrase, position, font,
 //     palette), it is replayed directly, without repeating the engine's per-letter work.
-// Kept texture tokens stay valid as long as the text is drawn every frame (the renderer marks the
-// slot as in use); if a frame passes without it, the entry is discarded and rebuilt.
+// Kept texture tokens stay valid as long as the text is on screen (the renderer marks the
+// slot as in use); if it is not drawn for more than kHudAge frames, the entry is discarded and rebuilt.
 namespace
 {
-constexpr uint32_t kTxtMaxVerts = 1200; // ~28 KB: up to 200 stored letters
+constexpr uint32_t kTxtMaxVerts = 1800; // ~42 KB: the longest message has 195 letters, plus the shorter ones shown with it
 constexpr uint32_t kTxtMinVerts = 48;   // fewer than 8 letters: not worth it
 constexpr int kTxtMaxCmds = 48;         // distinct textures per phrase
 constexpr int kTxtEntries = 8;
+// Each part of the HUD is drawn once every 3 frames and repeated in between (render_n64.c), which keeps its textures in use: what was kept of it
+// still holds that many frames later.
+constexpr uint32_t kHudAge = 3;
 constexpr uint32_t kTokBase = 0x10000u; // same value as TEX_TOKEN_BASE (render_n64.c)
 constexpr uint32_t kTokCount = N64_CACHE_N; // same value as CACHE_N (render_n64.c)
 
@@ -234,7 +237,7 @@ int gta2_text_replay(uint64_t key)
         {
             continue;
         }
-        if (e.last + 1u < gPresents) // a frame passed without drawing: the texture slots may have been recycled
+        if (e.last + kHudAge < gPresents) // longer without being drawn: the texture slots may have been recycled
         {
             e.used = false;
             return 0;
@@ -312,7 +315,7 @@ void gta2_text_end()
         for (int i = 0; i < kTxtEntries; ++i)
         {
             hasSlot = hasSlot || !gTxtEnt[i].used || gTxtEnt[i].key == gTxtKey;
-            hasStale = hasStale || (gTxtEnt[i].used && gTxtEnt[i].last + 1u < gPresents);
+            hasStale = hasStale || (gTxtEnt[i].used && gTxtEnt[i].last + kHudAge < gPresents);
         }
         if (!hasSlot || gTxtPoolUsed + static_cast<uint32_t>(nv) > kTxtMaxVerts)
         {
@@ -495,6 +498,13 @@ void gta2_frame_set_tile(int on)
     gHudCmdFlag = on ? 2u : 0u;
 }
 
+// Where the next part of the HUD starts in the list: its first command joins no earlier one
+int gta2_frame_mark(void)
+{
+    gForceNewCmd = true;
+    return static_cast<int>(gCmds.size());
+}
+
 void gta2_frame_set_hud(int on)
 {
     gHudCmdFlag = on ? 1u : 0u;
@@ -515,7 +525,7 @@ void gta2_frame_enter_menu()
 int Gta2Port_CacheTry(int slot, uint32_t key, uint32_t frame)
 {
     HudCacheSlot& s = gHudCache[slot & 3];
-    if (!s.valid || s.key != key || static_cast<uint32_t>(frame - s.frame) > 1u)
+    if (!s.valid || s.key != key || static_cast<uint32_t>(frame - s.frame) > kHudAge)
     {
         return 0;
     }

@@ -10,13 +10,17 @@ decompilation and [libdragon](https://github.com/n64brew/libdragon). Needs the E
 | ![City at dusk](docs/images/city.png) | ![Explosion](docs/images/explosion.png) |
 | ![Driving](docs/images/downtown.png) | ![Options](docs/images/menu.png) |
 
-## What is new in 0.12.0
+## What is new in 0.13.0
+
+- **Saves in the Controller Pak (memory card):** nothing is kept in the cartridge any more. The pak can be in any of the four controllers, so a Rumble Pak can stay in the first one. **Saves from older versions, in the cartridge SRAM, are not carried over.**
+- **Less stutter:** the HUD was redrawn all at once every third picture, and a message on screen made that picture arrive late. It is now redrawn in parts, and messages are drawn only once.
+
+## What was new in 0.12.0
 
 - **PC camera and PC lights:** the view of the PC version and its coloured lights at dusk, now on by default.
 - **Faster:** a microcode of our own draws the map and its lights. Up to 30 fps, with dips in the busiest scenes.
 - **Smoother:** no skipped pictures, late ones show up sooner, and the map ahead of the car is prepared in advance.
 - **More stable:** changing city no longer runs out of memory, and there are about 300 KB more free.
-- **Saves fixed:** the church save, the options and the language are kept after power-off.
 - **Rumble Pak:** crashes, damage and nearby explosions.
 - **Menus:** English, Spanish and Brazilian Portuguese, with accents.
 
@@ -36,13 +40,17 @@ Requirements, game files, controls and build options: [docs/BUILDING.md](docs/BU
 
 **GTA 2 de PC rodando no Nintendo 64.** Precisa do Expansion Pak e da sua própria cópia do jogo: aqui não tem ROM nem dados do jogo.
 
+**Novidades da 0.13.0**
+
+- **Save no memory card (Controller Pak):** nada mais fica no cartucho. O cartão pode estar em qualquer um dos quatro controles, então o Rumble Pak pode continuar no primeiro. **Os saves das versões antigas, na SRAM do cartucho, não são aproveitados.**
+- **Menos engasgos:** a interface era redesenhada inteira a cada três imagens, e com mensagem na tela essa imagem atrasava. Agora é redesenhada em partes, e a mensagem só uma vez.
+
 **Novidades da 0.12.0**
 
 - **Câmera e luzes do PC**, com o entardecer ligado por padrão.
 - **Mais rápido:** microcódigo próprio para o mapa e as luzes. Até 30 fps, com quedas nas cenas mais pesadas.
 - **Mais liso:** nenhuma imagem pulada, e o mapa à frente do carro é preparado antes.
 - **Mais estável:** trocar de cidade não esgota mais a memória.
-- **Save corrigido:** igreja, opções e idioma ficam gravados ao desligar.
 - **Rumble Pak:** batidas, dano e explosões por perto.
 - **Menus** em português, inglês e espanhol, com acentos.
 
@@ -52,7 +60,7 @@ Como gerar a ROM, controles e opções: [docs/BUILDING.md](docs/BUILDING.md).
 
 - **DMA Design / Rockstar Games:** the original GTA 2. GTA 2 is property of Rockstar Games / Take-Two Interactive.
 - **CriminalRETeam / `gta2_re`:** the decompilation this port runs on.
-- **Sunshinin11 / [`GTA-2-N64-Recomp`](https://github.com/Sunshinin11/GTA-2-N64-Recomp):** this repository, the N64 port BigChat88's code started from, the Brazilian Portuguese translation and the SRAM saves.
+- **Sunshinin11 / [`GTA-2-N64-Recomp`](https://github.com/Sunshinin11/GTA-2-N64-Recomp):** this repository, the N64 port BigChat88's code started from, the Brazilian Portuguese translation and the Controller Pak saves.
 - **BigChat88 / [`N64GTA2Port`](https://github.com/BigChat88/N64GTA2Port):** for the modifications and improvements made to this GTA 2 N64 port (MIT).
 - **M1sterMo / `gta2-browser`:** the browser port whose platform layer and compatibility headers parts of this work derive from (MIT).
 - **libdragon:** N64 SDK and RDP, RSP and audio libraries.

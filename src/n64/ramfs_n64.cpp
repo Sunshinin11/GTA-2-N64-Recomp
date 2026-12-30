@@ -1,7 +1,7 @@
 // File system for saves/profiles (player\*). The DragonFS (rom:/) is read-only; the engine writes and reads back
 // plyslot*.dat, plyslot*.svg, hiscores etc. through this layer. A file only stays in RAM while it is open or has changes
-// not yet saved. Changes reach the SRAM (savefs_n64.c) once the engine stops writing: it builds a saved game out of
-// several fopen/fwrite/fclose in a row, and each of those must not become a write to the chip.
+// not yet saved. Changes reach the Controller Pak (savefs_n64.c) once the engine stops writing: it builds a saved game out of
+// several fopen/fwrite/fclose in a row, and each of those must not become a write to the pak.
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,24 +16,25 @@ namespace
 struct RamFile
 {
     std::vector<unsigned char> data;
-    size_t savedSize = 0; // size of the version in the SRAM, while not loaded
+    size_t savedSize = 0; // size of the version in the pak, while not loaded
     bool loaded = true;
     bool dirty = false;
     int openCount = 0;
 };
 std::map<std::string, std::shared_ptr<RamFile>> gFiles; // shared: a file removed while open stays valid until closed
-bool gFlash = false;
+bool gPak = false;
 int gQuietFrames = 0;
 int gRetryFrames = 0;
 int gStored = 0, gFailed = 0;
-uint32_t gLastSize = 0, gLastPacked = 0;
+uint32_t gLastSize = 0;
+int gError = 0; // SAVEFS_* of the last save, until the player has been told
 
 constexpr int kFramesBeforeSaving = 30;
-constexpr int kFramesBeforeRetry = 150; // the save failed (no room or no RAM): keep it in RAM and try again later
+constexpr int kFramesBeforeRetry = 300; // the save failed: it stays in RAM. Looking for a missing pak is quick; anything else waits for the next save
 
 void Unload(RamFile& f)
 {
-    if (gFlash && !f.dirty && f.openCount == 0)
+    if (gPak && !f.dirty && f.openCount == 0)
     {
         f.savedSize = f.data.size();
         std::vector<unsigned char>().swap(f.data);
@@ -189,11 +190,11 @@ extern "C" FILE* gta2_ramfs_open(const std::string& key, const char* mode)
     return fp;
 }
 
-// At boot, before the engine looks for its files. Without cartridge SRAM the files just live in RAM until power-off.
+// At boot, before the engine looks for its files. Without a Controller Pak the files just live in RAM until power-off.
 extern "C" void gta2_ramfs_mount(void)
 {
-    gFlash = gta2_savefs_init() != 0;
-    if (!gFlash)
+    gPak = gta2_savefs_init() != 0;
+    if (!gPak)
     {
         return;
     }
@@ -210,9 +211,9 @@ extern "C" void gta2_ramfs_mount(void)
 extern "C" void gta2_ramfs_status(int* flash, int* files, int* dirty, int* stored, int* failed, unsigned* lastSize, unsigned* lastPacked, unsigned* used)
 {
     *lastSize = gLastSize;
-    *lastPacked = gLastPacked;
-    *used = gFlash ? gta2_savefs_used() : 0;
-    *flash = gFlash;
+    *lastPacked = 0;
+    *used = 0;
+    *flash = gPak;
     *files = static_cast<int>(gFiles.size());
     *dirty = 0;
     for (auto& e : gFiles)
@@ -221,6 +222,27 @@ extern "C" void gta2_ramfs_status(int* flash, int* files, int* dirty, int* store
     }
     *stored = gStored;
     *failed = gFailed;
+}
+
+static int gFailedLast = 0;
+static bool gOnlyLater = false; // a full or faulty pak: writing to it again would stop the game every few seconds for nothing
+
+static bool Saved(int r)
+{
+    if (r == SAVEFS_OK)
+    {
+        gFailedLast = gError = 0;
+        return true;
+    }
+    ++gFailed;
+    if (gFailedLast != r) // told once, not at every try
+    {
+        gError = r;
+    }
+    gFailedLast = r;
+    gRetryFrames = kFramesBeforeRetry;
+    gOnlyLater = r != SAVEFS_NO_PAK;
+    return false;
 }
 
 static void SaveChanged(void)
@@ -232,25 +254,27 @@ static void SaveChanged(void)
         {
             continue;
         }
-        const uint32_t usedBefore = gta2_savefs_used();
-        if (gta2_savefs_store(e.first.c_str(), f.data.data(), static_cast<uint32_t>(f.data.size())) != 0)
+        const int r = gta2_savefs_store(e.first.c_str(), f.data.data(), static_cast<uint32_t>(f.data.size()));
+        if (r != SAVEFS_OK)
         {
-            ++gFailed;
-            gRetryFrames = kFramesBeforeRetry;
+            Saved(r);
             return;
         }
         ++gStored;
         gLastSize = static_cast<uint32_t>(f.data.size());
-        gLastPacked = gta2_savefs_used() > usedBefore ? gta2_savefs_used() - usedBefore : 0;
         f.dirty = false;
         Unload(f);
+    }
+    if (gta2_savefs_pending() || gFailedLast)
+    {
+        Saved(gta2_savefs_flush());
     }
 }
 
 // Once per game frame: saves what changed, once the engine has not closed a written file for a moment.
 extern "C" void gta2_ramfs_tick(void)
 {
-    if (!gFlash)
+    if (!gPak)
     {
         return;
     }
@@ -259,7 +283,11 @@ extern "C" void gta2_ramfs_tick(void)
         --gRetryFrames;
         return;
     }
-    if (++gQuietFrames < kFramesBeforeSaving)
+    if (gQuietFrames == 0) // something was written since the last look
+    {
+        gOnlyLater = false;
+    }
+    if (++gQuietFrames < kFramesBeforeSaving || gOnlyLater)
     {
         return;
     }
@@ -267,11 +295,19 @@ extern "C" void gta2_ramfs_tick(void)
     SaveChanged();
 }
 
-// Saves now: writing the SRAM stops the game for a moment, so it is done behind the loading screen and not on the menu page that comes next.
+// Saves now: writing the pak stops the game for a moment, so it is done behind the loading screen and not on the menu page that comes next.
 extern "C" void gta2_ramfs_save_now(void)
 {
-    if (gFlash)
+    if (gPak)
     {
         SaveChanged();
     }
+}
+
+// SAVEFS_* of a save that failed and the player does not know about yet; 0 = none
+extern "C" int gta2_ramfs_take_error(void)
+{
+    const int r = gError;
+    gError = 0;
+    return r;
 }

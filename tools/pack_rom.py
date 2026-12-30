@@ -42,7 +42,8 @@ MAX_ROM_BYTES = 64 * 1024 * 1024
 ENGINE_FILES = (f"{ROM_NAME}.elf.stripped", f"{ROM_NAME}.elf.sym")
 # Fallback header settings if the engine folder has no rom.cfg (written by
 # `make engine`, which takes them from the Makefile).
-DEFAULT_ROM_CFG = {"title": "GTA 2 N64", "category": "N", "savetype": "sram256k",
+DEFAULT_ROM_CFG = {"title": "GTA 2 N64", "category": "N", "savetype": "none",
+                   "controller1": "n64,pak=controller",
                    "expansionpak": "required", "regionfree": "1"}
 
 
@@ -216,6 +217,7 @@ def main() -> None:
         run([tools["n64tool"], "--toc", "--title", cfg["title"], "--category", cfg["category"], "--output", rom,
              "--align", "256", engine / ENGINE_FILES[0], engine / ENGINE_FILES[1], dfs, *extra])
         run([tools["ed64romconfig"], "--savetype", cfg["savetype"],
+             "--controller1", cfg["controller1"],
              "--expansionpak", cfg["expansionpak"],
              *(["--regionfree"] if cfg["regionfree"] == "1" else []), rom])
 

@@ -70,9 +70,10 @@ keep**: it is generated. Port changes to the engine live in `assets/patches/gta2
 
 ### Saves
 
-Saves go to the cartridge SRAM (256 kbit). The ROM header asks for it (`N64_ROM_SAVETYPE = sram256k`), so flashcarts
-and emulators such as [ares](https://ares-emu.net/) set it up by themselves. A save from an older ROM that used
-FlashRAM is not read by this one.
+Saves go to the Controller Pak, in any of the four controllers. The players, the high scores and the options share one note, and each saved game has its
+own; the game asks for 12 free pages the first time. Without a pak it says so at power-on and can be played without saving. The ROM header asks for a
+Controller Pak in the first controller; in [ares](https://ares-emu.net/), check that it is selected there. Saves from older ROMs, which used the
+cartridge SRAM or FlashRAM, are not read by this one.
 
 ## Build options
 
@@ -110,4 +111,3 @@ Compile-time tuning, passed as `EXTRA_CFLAGS="-DNAME=value ..."`. These require 
 | `N64_HEAP_RESERVE_KB` | `128` | RAM the renderer caches must leave free for the engine |
 | `N64_LANG_DEFAULT` | `'e'` | Language before any setting is saved: `'e'` English, `'s'` Spanish, `'p'` Brazilian Portuguese |
 | `N64_FB_DUMP` | off | Test builds: every N frames, writes the picture to the debug log (ISViewer) |
-| `N64_TEST_SAVEFS` | off | Test builds: at boot, fills the save log many times over, packs it, mounts it again and checks every byte. It leaves test records in the SRAM |

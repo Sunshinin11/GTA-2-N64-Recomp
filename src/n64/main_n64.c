@@ -272,8 +272,10 @@ int main(void)
     if (gta2_n64_boot_map < 0) { /* debug ROMs: holding Z at power-on goes straight into a map */
         extern void gta2_n64_play_logo(void);  /* logo_n64.c */
         extern void gta2_n64_play_intro(void); /* intro_n64.c */
+        extern void gta2_savefs_ask(void);     /* savefs_n64.c */
         gta2_n64_play_logo();
         gta2_n64_play_intro();
+        gta2_savefs_ask();
         gta2_n64_show_loading();
         console_on_screen = 0;
     }
