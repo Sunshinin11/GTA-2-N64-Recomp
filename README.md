@@ -10,6 +10,10 @@ decompilation and [libdragon](https://github.com/n64brew/libdragon). Needs the E
 | ![City at dusk](docs/images/city.png) | ![Explosion](docs/images/explosion.png) |
 | ![Driving](docs/images/downtown.png) | ![Options](docs/images/menu.png) |
 
+## What is new in 0.13.1
+
+- **ROM builder for Windows:** one click, nothing to install. The game is the same as in 0.13.0.
+
 ## What is new in 0.13.0
 
 - **Saves in the Controller Pak (memory card):** nothing is kept in the cartridge any more. The pak can be in any of the four controllers, so a Rumble Pak can stay in the first one. **Saves from older versions, in the cartridge SRAM, are not carried over.**
@@ -23,6 +27,16 @@ decompilation and [libdragon](https://github.com/n64brew/libdragon). Needs the E
 - **More stable:** changing city no longer runs out of memory, and there are about 300 KB more free.
 - **Rumble Pak:** crashes, damage and nearby explosions.
 - **Menus:** English, Spanish and Brazilian Portuguese, with accents.
+
+## Build the ROM on Windows with one click
+
+1. Download `GTA-2-64-ROM-Builder-Windows.zip` from the [releases page](https://github.com/Sunshinin11/GTA-2-N64-Recomp/releases) and extract everything to a folder.
+2. Copy the `data` folder of your own GTA 2 for PC into it.
+3. Run **BUILD ROM.bat**. In a few minutes `GTA 2 64.z64` shows up in the same folder.
+
+64-bit Windows 10 or 11. Nothing to install. The package contains neither the ROM nor any game files.
+
+The builder lives in `tools/windows`.
 
 ## Build
 
@@ -40,6 +54,10 @@ Requirements, game files, controls and build options: [docs/BUILDING.md](docs/BU
 
 **GTA 2 de PC rodando no Nintendo 64.** Precisa do Expansion Pak e da sua própria cópia do jogo: aqui não tem ROM nem dados do jogo.
 
+**Novidades da 0.13.1**
+
+- **Gerador de ROM para Windows:** com um clique, sem instalar nada. O jogo é o mesmo da 0.13.0.
+
 **Novidades da 0.13.0**
 
 - **Save no memory card (Controller Pak):** nada mais fica no cartucho. O cartão pode estar em qualquer um dos quatro controles, então o Rumble Pak pode continuar no primeiro. **Os saves das versões antigas, na SRAM do cartucho, não são aproveitados.**
@@ -54,7 +72,17 @@ Requirements, game files, controls and build options: [docs/BUILDING.md](docs/BU
 - **Rumble Pak:** batidas, dano e explosões por perto.
 - **Menus** em português, inglês e espanhol, com acentos.
 
-Como gerar a ROM, controles e opções: [docs/BUILDING.md](docs/BUILDING.md).
+### Gerar a ROM no Windows, com um clique
+
+1. Baixe `GTA-2-64-ROM-Builder-Windows.zip` na [página de releases](https://github.com/Sunshinin11/GTA-2-N64-Recomp/releases) e extraia tudo em uma pasta.
+2. Copie para ela a pasta `data` do seu GTA 2 de PC.
+3. Clique em **BUILD ROM.bat**. Em alguns minutos aparece `GTA 2 64.z64` na mesma pasta.
+
+Windows 10 ou 11 de 64 bits. Não precisa instalar nada. O pacote não contém a ROM nem arquivos do jogo.
+
+O gerador fica em `tools/windows`.
+
+Como compilar, controles e opções: [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Credits and licensing
 
