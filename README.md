@@ -1,5 +1,7 @@
 # GTA 2 for Nintendo 64
 
+> 🚧 **WIP (Work in Progress):** this project is still in development.
+
 [![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/3783-grand-theft-auto-2/)
 
 **Grand Theft Auto 2 (PC) running on the Nintendo 64**, on top of the [`gta2_re`](https://github.com/CriminalRETeam/gta2_re)
@@ -51,6 +53,8 @@ bash build.sh               # writes output/GTA 2 N64.z64
 Requirements, game files, controls and build options: [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Português (Brasil)
+
+> 🚧 **WIP (Work in Progress):** projeto em desenvolvimento.
 
 **GTA 2 de PC rodando no Nintendo 64.** Precisa do Expansion Pak e da sua própria cópia do jogo: aqui não tem ROM nem dados do jogo.
 
